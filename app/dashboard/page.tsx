@@ -51,7 +51,14 @@ export default function DashboardPage() {
   const [section, setSection] = useState<DashboardSection>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { theme, chooseTheme } = useCraftDeskTheme();
-  const [profile, setProfile] = useState({ name: 'Your profile', email: '—' });
+  const [profile, setProfile] = useState({ name: 'Your profile', email: '—', phone: '' });
+  const [profileDraft, setProfileDraft] = useState({ name: '', email: '', phone: '' });
+  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [profileConfirmOpen, setProfileConfirmOpen] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const noProfileButtonRef = useRef<HTMLButtonElement>(null);
   const [emailUpdates, setEmailUpdates] = useState(true);
   const [jobReminders, setJobReminders] = useState(true);
   const [updatingPaidJobId, setUpdatingPaidJobId] = useState<string | null>(null);
@@ -90,6 +97,7 @@ export default function DashboardPage() {
       setProfile({
         name: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Your profile',
         email: user.email || '—',
+        phone: user.user_metadata?.phone || '',
       });
     });
 
@@ -110,6 +118,64 @@ export default function DashboardPage() {
     setJobReminders(next.jobReminders);
     window.localStorage.setItem('craftdesk-account-preferences', JSON.stringify(next));
   };
+
+  const startProfileEdit = () => {
+    setProfileDraft(profile);
+    setProfileError(null);
+    setProfileNotice(null);
+    setProfileEditOpen(true);
+  };
+
+  const saveProfile = async () => {
+    setProfileSaving(true);
+    setProfileError(null);
+
+    const normalizedName = profileDraft.name.trim();
+    const normalizedEmail = profileDraft.email.trim();
+    const normalizedPhone = profileDraft.phone.trim();
+    const emailChanged = normalizedEmail.toLowerCase() !== profile.email.toLowerCase();
+    const updates: { email?: string; data: { full_name: string; name: string; phone: string } } = {
+      data: { full_name: normalizedName, name: normalizedName, phone: normalizedPhone },
+    };
+    if (emailChanged) updates.email = normalizedEmail;
+
+    const { data, error } = await supabase.auth.updateUser(updates);
+    setProfileSaving(false);
+    setProfileConfirmOpen(false);
+
+    if (error) {
+      setProfileError(error.message || 'We couldn’t update your profile. Please try again.');
+      return;
+    }
+
+    setProfile({
+      name: normalizedName,
+      email: data.user?.email || profile.email,
+      phone: normalizedPhone,
+    });
+    setProfileEditOpen(false);
+    setProfileNotice(emailChanged
+      ? `Your profile was saved. Check ${normalizedEmail} for a confirmation link to finish changing your sign-in email.`
+      : 'Your profile changes have been saved.');
+  };
+
+  const handleProfileDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && !profileSaving) {
+      setProfileConfirmOpen(false);
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+      const targetButton = event.shiftKey ? buttons[buttons.length - 1] : buttons[0];
+      targetButton?.focus();
+    }
+  };
+
+  useEffect(() => {
+    if (profileConfirmOpen) noProfileButtonRef.current?.focus();
+  }, [profileConfirmOpen]);
 
   const sectionTitle = {
     overview: 'Your workspace',
@@ -348,13 +414,52 @@ export default function DashboardPage() {
               <section id="profile" aria-labelledby="profile-title" className="mx-auto max-w-4xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Your workspace</p>
                 <h1 id="profile-title" className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">Your profile</h1>
-                <p className="mt-2 text-sm leading-6 text-[#68766c]">View the account details you use to sign in to CraftDesk.</p>
+                <p className="mt-2 text-sm leading-6 text-[#68766c]">View and update the account details you use with CraftDesk.</p>
+                {profileNotice && <p role="status" className="mt-5 rounded-xl border border-[#d9ded6] bg-[#edf2eb] px-4 py-3 text-sm leading-6 text-[#41644e]">{profileNotice}</p>}
+                {profileError && !profileEditOpen && <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{profileError}</p>}
                 <div className="mt-8 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-8">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Name</p><p className="mt-1 break-words text-lg font-semibold text-[#20392e]">{profile.name}</p></div>
-                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Email address</p><p className="mt-1 break-all text-lg font-semibold text-[#20392e]">{profile.email}</p></div>
-                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Account type</p><p className="mt-1 text-lg font-semibold text-[#20392e]">Contractor</p></div>
-                  </div>
+                  {profileEditOpen ? (
+                    <form
+                      className="space-y-5"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        setProfileError(null);
+                        setProfileConfirmOpen(true);
+                      }}
+                    >
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <label className="block text-sm font-medium text-[#30463a]">
+                          Name
+                          <input required maxLength={100} autoComplete="name" value={profileDraft.name} onChange={(event) => setProfileDraft({ ...profileDraft, name: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-base text-[#20392e] outline-none transition focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                        </label>
+                        <label className="block text-sm font-medium text-[#30463a]">
+                          Email address
+                          <input required type="email" maxLength={320} autoComplete="email" value={profileDraft.email} onChange={(event) => setProfileDraft({ ...profileDraft, email: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-base text-[#20392e] outline-none transition focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                        </label>
+                        <label className="block text-sm font-medium text-[#30463a] sm:col-span-2">
+                          Phone number <span className="font-normal text-[#8a948a]">(optional)</span>
+                          <input type="tel" maxLength={40} autoComplete="tel" value={profileDraft.phone} onChange={(event) => setProfileDraft({ ...profileDraft, phone: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-base text-[#20392e] outline-none transition focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                        </label>
+                      </div>
+                      {profileError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">{profileError}</p>}
+                      <div className="flex flex-wrap gap-3 border-t border-[#e5e6dd] pt-5">
+                        <button type="button" onClick={() => { setProfileEditOpen(false); setProfileError(null); }} className="inline-flex h-11 items-center justify-center rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
+                        <button type="submit" className="inline-flex h-11 items-center justify-center rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304d3e]">Confirm changes</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Name</p><p className="mt-1 break-words text-lg font-semibold text-[#20392e]">{profile.name}</p></div>
+                        <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Email address</p><p className="mt-1 break-all text-lg font-semibold text-[#20392e]">{profile.email}</p></div>
+                        <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Phone number</p><p className="mt-1 break-words text-lg font-semibold text-[#20392e]">{profile.phone || 'Not provided'}</p></div>
+                        <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Account type</p><p className="mt-1 text-lg font-semibold text-[#20392e]">Contractor</p></div>
+                      </div>
+                      <button type="button" onClick={startProfileEdit} className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304d3e]">
+                        <UserRound className="size-4" aria-hidden="true" /> Update profile
+                      </button>
+                    </>
+                  )}
                 </div>
               </section>
             )}
@@ -670,6 +775,42 @@ export default function DashboardPage() {
                 className="inline-flex h-11 min-w-24 items-center justify-center rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
               >
                 Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {profileConfirmOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#17251e]/50 p-4 backdrop-blur-[2px]" onKeyDown={handleProfileDialogKeyDown}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="profile-confirmation-title"
+            aria-describedby="profile-confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)] sm:p-7"
+          >
+            <span className="grid size-11 place-items-center rounded-xl bg-[#edf2eb] text-[#41644e]" aria-hidden="true">
+              <UserRound className="size-5" />
+            </span>
+            <h2 id="profile-confirmation-title" className="mt-5 text-xl font-semibold tracking-tight text-[#20392e]">Confirm profile changes</h2>
+            <p id="profile-confirmation-description" className="mt-3 text-sm leading-6 text-[#68766c]">Are you sure you want to make these changes?</p>
+            <div className="mt-7 flex items-center justify-between gap-3">
+              <button
+                ref={noProfileButtonRef}
+                type="button"
+                disabled={profileSaving}
+                onClick={() => setProfileConfirmOpen(false)}
+                className="inline-flex h-11 min-w-24 items-center justify-center rounded-xl border border-[#d9ded6] bg-white px-5 text-sm font-semibold text-[#41644e] transition hover:bg-[#f7f8f4] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                disabled={profileSaving}
+                onClick={() => void saveProfile()}
+                className="inline-flex h-11 min-w-24 items-center justify-center rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {profileSaving ? 'Saving…' : 'Yes'}
               </button>
             </div>
           </div>
