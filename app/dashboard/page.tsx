@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand-logo';
@@ -40,6 +40,10 @@ export default function DashboardPage() {
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingPaidJobId, setUpdatingPaidJobId] = useState<string | null>(null);
+  const [jobToConfirmPaid, setJobToConfirmPaid] = useState<Job | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const noPaymentButtonRef = useRef<HTMLButtonElement>(null);
+  const paymentTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -61,6 +65,14 @@ export default function DashboardPage() {
   useEffect(() => {
     loadDashboardData();
   }, []);
+
+  useEffect(() => {
+    if (jobToConfirmPaid) {
+      noPaymentButtonRef.current?.focus();
+    } else {
+      paymentTriggerRef.current?.focus();
+    }
+  }, [jobToConfirmPaid]);
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,10 +121,11 @@ export default function DashboardPage() {
 
     if (error) {
       setUpdatingPaidJobId(null);
-      alert('Error updating payment: ' + error.message);
+      setPaymentError('We couldn’t update the payment status. Please try again.');
       return;
     }
 
+    setPaymentError(null);
     setJobs((currentJobs) =>
       currentJobs.map((currentJob) =>
         currentJob.id === job.id
@@ -121,6 +134,41 @@ export default function DashboardPage() {
       ),
     );
     setUpdatingPaidJobId(null);
+  };
+
+  const requestPaymentUpdate = (job: Job, button: HTMLButtonElement) => {
+    paymentTriggerRef.current = button;
+    setPaymentError(null);
+
+    if (job.paid) {
+      toggleJobPaid(job);
+      return;
+    }
+
+    setJobToConfirmPaid(job);
+  };
+
+  const confirmPaymentUpdate = () => {
+    if (!jobToConfirmPaid) return;
+
+    const job = jobToConfirmPaid;
+    setJobToConfirmPaid(null);
+    toggleJobPaid(job);
+  };
+
+  const handlePaymentDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      setJobToConfirmPaid(null);
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const dialog = event.currentTarget;
+      const buttons = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+      const targetButton = event.shiftKey ? buttons[buttons.length - 1] : buttons[0];
+      targetButton?.focus();
+    }
   };
 
   const pendingJobs = jobs.filter((j) => j.status === 'pending').length;
@@ -271,6 +319,11 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <div className="mt-6 divide-y divide-[#eef0e9]">
+                    {paymentError && (
+                      <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        {paymentError}
+                      </p>
+                    )}
                     {jobs.map((job) => {
                       const jobState = job.paid
                         ? { label: 'Paid', className: 'bg-[#edf2eb] text-[#41644e]' }
@@ -296,7 +349,7 @@ export default function DashboardPage() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => toggleJobPaid(job)}
+                            onClick={(event) => requestPaymentUpdate(job, event.currentTarget)}
                             disabled={updatingPaidJobId !== null}
                             aria-label={job.paid ? `Mark ${job.title} as unpaid` : `Mark ${job.title} as paid`}
                             title={job.paid ? 'Mark as unpaid' : 'Mark as paid'}
@@ -401,6 +454,50 @@ export default function DashboardPage() {
           </main>
         </div>
       </div>
+      {jobToConfirmPaid && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-[#17251e]/50 p-4 backdrop-blur-[2px]"
+          onKeyDown={handlePaymentDialogKeyDown}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="payment-confirmation-title"
+            aria-describedby="payment-confirmation-description"
+            className="w-full max-w-md rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)] sm:p-7"
+          >
+            <span className="grid size-11 place-items-center rounded-xl bg-[#fbefe8] text-[#bd6845]" aria-hidden="true">
+              <CircleDollarSign className="size-5" />
+            </span>
+            <h2 id="payment-confirmation-title" className="mt-5 text-xl font-semibold tracking-tight text-[#20392e]">
+              Confirm payment status
+            </h2>
+            <p id="payment-confirmation-description" className="mt-3 text-sm leading-6 text-[#68766c]">
+              This item seems not to be paid, a bill needs to be processed, are you sure you want to continue?
+            </p>
+            <p className="mt-3 rounded-xl bg-[#f7f6f1] px-4 py-3 text-sm font-semibold text-[#30463a]">
+              {jobToConfirmPaid.title}
+            </p>
+            <div className="mt-7 flex items-center justify-between gap-3">
+              <button
+                ref={noPaymentButtonRef}
+                type="button"
+                onClick={() => setJobToConfirmPaid(null)}
+                className="inline-flex h-11 min-w-24 items-center justify-center rounded-xl border border-[#d9ded6] bg-white px-5 text-sm font-semibold text-[#41644e] transition hover:bg-[#f7f8f4]"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={confirmPaymentUpdate}
+                className="inline-flex h-11 min-w-24 items-center justify-center rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
+              >
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
