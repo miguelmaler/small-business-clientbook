@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Check,
   CircleDollarSign,
+  DollarSign,
   Plus,
   Users,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ export default function DashboardPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [updatingPaidJobId, setUpdatingPaidJobId] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -88,12 +90,37 @@ export default function DashboardPage() {
   };
 
   const toggleJobPaid = async (job: Job) => {
-    const { error } = await supabase
+    if (updatingPaidJobId) return;
+
+    setUpdatingPaidJobId(job.id);
+
+    const animationDuration = job.paid || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0
+      : 700;
+    const animationFinished = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, animationDuration);
+    });
+    const updateResult = supabase
       .from('jobs')
       .update({ paid: !job.paid, status: !job.paid ? 'done' : 'pending' })
       .eq('id', job.id);
 
-    if (!error) loadDashboardData();
+    const [{ error }] = await Promise.all([updateResult, animationFinished]);
+
+    if (error) {
+      setUpdatingPaidJobId(null);
+      alert('Error updating payment: ' + error.message);
+      return;
+    }
+
+    setJobs((currentJobs) =>
+      currentJobs.map((currentJob) =>
+        currentJob.id === job.id
+          ? { ...currentJob, paid: !job.paid, status: !job.paid ? 'done' : 'pending' }
+          : currentJob,
+      ),
+    );
+    setUpdatingPaidJobId(null);
   };
 
   const pendingJobs = jobs.filter((j) => j.status === 'pending').length;
@@ -270,14 +297,26 @@ export default function DashboardPage() {
                           <button
                             type="button"
                             onClick={() => toggleJobPaid(job)}
+                            disabled={updatingPaidJobId !== null}
+                            aria-label={job.paid ? `Mark ${job.title} as unpaid` : `Mark ${job.title} as paid`}
+                            title={job.paid ? 'Mark as unpaid' : 'Mark as paid'}
                             className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                               job.paid
-                                ? 'border-[#d9ded6] bg-white text-[#68766c] hover:border-[#bd6845] hover:text-[#a95737]'
+                                ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943] hover:border-[#9dbba5] hover:bg-[#e3efe4]'
                                 : 'border-[#20392e] bg-[#20392e] text-white hover:bg-[#304b3d]'
                             }`}
                           >
-                            {job.paid ? <Check className="size-3.5" aria-hidden="true" /> : <CircleDollarSign className="size-3.5" aria-hidden="true" />}
-                            {job.paid ? 'Mark unpaid' : 'Mark as paid'}
+                            {updatingPaidJobId === job.id && !job.paid ? (
+                              <span className="relative grid size-4 place-items-center" aria-hidden="true">
+                                <CircleDollarSign className="size-4 opacity-35" />
+                                <DollarSign className="payment-dollar-animation absolute size-3.5" />
+                              </span>
+                            ) : job.paid ? (
+                              <Check className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <CircleDollarSign className="size-3.5" aria-hidden="true" />
+                            )}
+                            {job.paid ? 'Paid' : 'Mark as paid'}
                           </button>
                         </article>
                       );
