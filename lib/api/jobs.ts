@@ -1,4 +1,3 @@
-import { create } from "domain";
 import { createClient as createSupabaseClient } from "../supabase/client";
 import type { Database } from "../types/database.types";
 
