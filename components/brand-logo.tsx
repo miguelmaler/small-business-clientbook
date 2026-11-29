@@ -5,6 +5,7 @@ type BrandLogoProps = {
   light?: boolean;
   compact?: boolean;
   className?: string;
+  onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 };
 
 export function BrandLogo({
@@ -12,6 +13,7 @@ export function BrandLogo({
   light = false,
   compact = false,
   className = "",
+  onClick,
 }: BrandLogoProps) {
   const content = (
     <span className={`inline-flex items-center gap-3 ${className}`}>
@@ -46,7 +48,7 @@ export function BrandLogo({
 
   if (!href) return content;
   return (
-    <Link href={href} aria-label="CraftDesk home" className="inline-flex">
+    <Link href={href} onClick={onClick} aria-label="CraftDesk home" className="inline-flex">
       {content}
     </Link>
   );

@@ -301,6 +301,14 @@ export default function DashboardPage() {
     theme: 'Theme',
   }[section];
 
+  const returnToOverview = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    window.history.replaceState(null, '', '/dashboard');
+    setSection('overview');
+    setSettingsOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   useEffect(() => {
     if (jobToConfirmPaid) {
       noPaymentButtonRef.current?.focus();
@@ -415,7 +423,7 @@ export default function DashboardPage() {
     <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="hidden min-h-screen flex-col bg-[#20392e] px-7 py-8 text-white lg:flex">
-          <BrandLogo href="/dashboard" light />
+          <BrandLogo href="/dashboard" light onClick={returnToOverview} />
           <p className="mt-3 text-xs leading-5 text-white/55">
             A little more organized, every day.
           </p>
@@ -423,6 +431,7 @@ export default function DashboardPage() {
           <nav className="mt-14 space-y-2" aria-label="Main navigation">
             <Link
               href="/dashboard"
+              onClick={returnToOverview}
               className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold text-white"
               aria-current="page"
             >
@@ -484,7 +493,7 @@ export default function DashboardPage() {
         <div className="min-w-0">
           <header className="flex items-center justify-between border-b border-[#e7e7dd] bg-[#fbfaf6] px-6 py-5 sm:px-10 lg:px-12">
             <div className="lg:hidden">
-              <BrandLogo href="/dashboard" />
+              <BrandLogo href="/dashboard" onClick={returnToOverview} />
             </div>
             <div className="hidden lg:block">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a948a]">
