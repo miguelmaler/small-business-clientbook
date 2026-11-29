@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
-import { ArrowUpRight, Briefcase, Mail, MapPin, Phone, Plus, StickyNote, Users } from 'lucide-react';
+import { ArrowUpRight, Briefcase, ChevronDown, LockKeyhole, Mail, MapPin, Moon, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users } from 'lucide-react';
+import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
 const supabase = createClient();
 
@@ -30,6 +31,8 @@ export default function ContactsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { theme } = useCraftDeskTheme();
 
   const fetchClients = async () => {
     setLoading(true);
@@ -89,7 +92,7 @@ export default function ContactsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f6f1] text-[#20392e]">
+    <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="hidden min-h-screen flex-col bg-[#20392e] px-7 py-8 text-white lg:flex">
           <BrandLogo href="/dashboard" light />
@@ -113,6 +116,30 @@ export default function ContactsPage() {
               <Users className="size-4 text-[#efad85]" aria-hidden="true" />
               Clients
             </Link>
+            <div>
+              <button
+                type="button"
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen((open) => !open)}
+                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${settingsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+              >
+                <span className="flex items-center gap-3"><Settings className="size-4" aria-hidden="true" />Settings</span>
+                <ChevronDown className={`size-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {settingsOpen && (
+                <div className="ml-4 mt-1 space-y-1 border-l border-white/15 pl-3">
+                  {([
+                    ['profile', 'Profile', UserRound],
+                    ['account', 'Account settings', LockKeyhole],
+                    ['theme', 'Theme', theme === 'dark' ? Moon : Sun],
+                  ] as const).map(([target, label, Icon]) => (
+                    <Link key={target} href={`/dashboard#${target}`} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-white/65 transition hover:bg-white/5 hover:text-white">
+                      <Icon className="size-4" aria-hidden="true" />{label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="mt-auto border-t border-white/15 pt-6">
@@ -138,17 +165,35 @@ export default function ContactsPage() {
                 Clients, jobs, and follow-ups in one place
               </p>
             </div>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
-            >
-              <Briefcase className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Dashboard</span>
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
+              >
+                <Briefcase className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Dashboard</span>
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>
+              <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
+                <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
+              </button>
+            </div>
           </header>
 
           <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
+            {settingsOpen && (
+              <nav className="mb-6 flex gap-2 overflow-x-auto lg:hidden" aria-label="Settings sections">
+                {([
+                  ['profile', 'Profile'],
+                  ['account', 'Account settings'],
+                  ['theme', 'Theme'],
+                ] as const).map(([target, label]) => (
+                  <Link key={target} href={`/dashboard#${target}`} className="shrink-0 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">

@@ -4,16 +4,25 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand-logo';
+import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 import {
   ArrowUpRight,
   Briefcase,
   CalendarDays,
   Check,
   CircleDollarSign,
+  ChevronDown,
+  LockKeyhole,
+  Moon,
+  Palette,
   Plus,
+  Settings,
+  Sun,
   Users,
+  UserRound,
 } from 'lucide-react';
 
+type DashboardSection = 'overview' | 'profile' | 'account' | 'theme';
 const supabase = createClient();
 
 interface Job {
@@ -38,6 +47,12 @@ export default function DashboardPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState<DashboardSection>('overview');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { theme, chooseTheme } = useCraftDeskTheme();
+  const [profile, setProfile] = useState({ name: 'Your profile', email: '—' });
+  const [emailUpdates, setEmailUpdates] = useState(true);
+  const [jobReminders, setJobReminders] = useState(true);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -58,7 +73,44 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadDashboardData();
+    const requestedSection = window.location.hash.slice(1);
+    if (requestedSection === 'profile' || requestedSection === 'account' || requestedSection === 'theme') {
+      setSection(requestedSection);
+      setSettingsOpen(true);
+    }
+    void supabase.auth.getUser().then(({ data }) => {
+      const user = data.user;
+      if (!user) return;
+      setProfile({
+        name: user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Your profile',
+        email: user.email || '—',
+      });
+    });
+
+    const savedPreferences = window.localStorage.getItem('craftdesk-account-preferences');
+    if (savedPreferences) {
+      try {
+        const preferences = JSON.parse(savedPreferences) as { emailUpdates?: boolean; jobReminders?: boolean };
+        if (typeof preferences.emailUpdates === 'boolean') setEmailUpdates(preferences.emailUpdates);
+        if (typeof preferences.jobReminders === 'boolean') setJobReminders(preferences.jobReminders);
+      } catch {
+        window.localStorage.removeItem('craftdesk-account-preferences');
+      }
+    }
   }, []);
+
+  const saveAccountPreferences = (next: { emailUpdates: boolean; jobReminders: boolean }) => {
+    setEmailUpdates(next.emailUpdates);
+    setJobReminders(next.jobReminders);
+    window.localStorage.setItem('craftdesk-account-preferences', JSON.stringify(next));
+  };
+
+  const sectionTitle = {
+    overview: 'Your workspace',
+    profile: 'Profile',
+    account: 'Account settings',
+    theme: 'Theme',
+  }[section];
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +154,7 @@ export default function DashboardPage() {
     .reduce((sum, j) => sum + Number(j.amount || 0), 0);
 
   return (
-    <div className="min-h-screen bg-[#f7f6f1] text-[#20392e]">
+    <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="hidden min-h-screen flex-col bg-[#20392e] px-7 py-8 text-white lg:flex">
           <BrandLogo href="/dashboard" light />
@@ -126,6 +178,39 @@ export default function DashboardPage() {
               <Users className="size-4" aria-hidden="true" />
               Clients
             </Link>
+            <div>
+              <button
+                type="button"
+                aria-expanded={settingsOpen}
+                onClick={() => {
+                  setSettingsOpen((open) => !open);
+                  if (!settingsOpen) setSection('profile');
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${settingsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+              >
+                <span className="flex items-center gap-3"><Settings className="size-4" aria-hidden="true" />Settings</span>
+                <ChevronDown className={`size-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {settingsOpen && (
+                <div className="ml-4 mt-1 space-y-1 border-l border-white/15 pl-3">
+                  {([
+                    ['profile', 'Profile', UserRound],
+                    ['account', 'Account settings', LockKeyhole],
+                    ['theme', 'Theme', theme === 'dark' ? Moon : Sun],
+                  ] as const).map(([target, label, Icon]) => (
+                    <button
+                      key={target}
+                      type="button"
+                      onClick={() => setSection(target)}
+                      aria-current={section === target ? 'page' : undefined}
+                      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition ${section === target ? 'bg-white/10 font-semibold text-[#efad85]' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />{label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="mt-auto border-t border-white/15 pt-6">
@@ -145,23 +230,114 @@ export default function DashboardPage() {
             </div>
             <div className="hidden lg:block">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a948a]">
-                Your workspace
+                {sectionTitle}
               </p>
               <p className="mt-1 text-sm font-medium text-[#30463a]">
-                Clients, jobs, and follow-ups in one place
+                {section === 'overview' ? 'Clients, jobs, and follow-ups in one place' : 'Manage your CraftDesk workspace'}
               </p>
             </div>
-            <Link
-              href="/contacts"
-              className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
-            >
-              <Users className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Clients</span>
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/contacts"
+                className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
+              >
+                <Users className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Clients</span>
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => { setSettingsOpen(true); setSection('profile'); }}
+                className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden"
+              >
+                <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
+              </button>
+            </div>
           </header>
 
           <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-10 sm:py-10 lg:px-12">
+            {settingsOpen && (
+              <nav className="mb-6 flex gap-2 overflow-x-auto lg:hidden" aria-label="Settings sections">
+                {([
+                  ['profile', 'Profile'],
+                  ['account', 'Account settings'],
+                  ['theme', 'Theme'],
+                ] as const).map(([target, label]) => (
+                  <button key={target} type="button" onClick={() => setSection(target)} aria-current={section === target ? 'page' : undefined} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${section === target ? 'border-[#41644e] bg-[#edf2eb] text-[#41644e]' : 'border-[#d9ded6] bg-white text-[#68766c]'}`}>
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {section === 'profile' && (
+              <section id="profile" aria-labelledby="profile-title" className="mx-auto max-w-4xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Your workspace</p>
+                <h1 id="profile-title" className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">Your profile</h1>
+                <p className="mt-2 text-sm leading-6 text-[#68766c]">View the account details you use to sign in to CraftDesk.</p>
+                <div className="mt-8 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-8">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Name</p><p className="mt-1 break-words text-lg font-semibold text-[#20392e]">{profile.name}</p></div>
+                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Email address</p><p className="mt-1 break-all text-lg font-semibold text-[#20392e]">{profile.email}</p></div>
+                    <div className="rounded-xl bg-[#fbfaf6] p-5"><p className="text-sm text-[#68766c]">Account type</p><p className="mt-1 text-lg font-semibold text-[#20392e]">Contractor</p></div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {section === 'account' && (
+              <section id="account" aria-labelledby="account-title" className="mx-auto max-w-4xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Your workspace</p>
+                <h1 id="account-title" className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">Account settings</h1>
+                <p className="mt-2 text-sm leading-6 text-[#68766c]">Manage your notification and account preferences.</p>
+                <div className="mt-8 space-y-5 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-8">
+                  <div className="rounded-xl border border-[#eef0e9] bg-[#fbfaf6] p-5">
+                    <div className="flex items-start gap-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf2eb] text-[#41644e]"><Users className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold text-[#20392e]">Notifications</h2><p className="mt-1 text-sm leading-6 text-[#68766c]">Choose which updates you would like CraftDesk to send you. These preferences are saved in this browser.</p></div></div>
+                    <div className="mt-5 divide-y divide-[#e5e6dd]">
+                      {([
+                        { key: 'emailUpdates', label: 'Email updates', help: 'Account and important workspace updates.', enabled: emailUpdates },
+                        { key: 'jobReminders', label: 'Job reminders', help: 'Reminders about jobs that need a follow-up.', enabled: jobReminders },
+                      ] as const).map(({ key, label, help, enabled }) => (
+                        <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4">
+                          <span><span className="block text-sm font-semibold text-[#30463a]">{label}</span><span className="mt-1 block text-sm text-[#8a948a]">{help}</span></span>
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={(event) => saveAccountPreferences({ emailUpdates: key === 'emailUpdates' ? event.target.checked : emailUpdates, jobReminders: key === 'jobReminders' ? event.target.checked : jobReminders })}
+                            className="size-5 shrink-0 accent-[#41644e]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-4 rounded-xl border border-[#eef0e9] p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbefe8] text-[#bd6845]"><LockKeyhole className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold text-[#20392e]">Password and sign-in</h2><p className="mt-1 text-sm leading-6 text-[#68766c]">Update your password using the secure sign-in recovery flow.</p></div></div>
+                    <Link href="/auth/forgot-password" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#d9ded6] px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Manage password</Link>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {section === 'theme' && (
+              <section id="theme" aria-labelledby="theme-title" className="mx-auto max-w-4xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Make it yours</p>
+                <h1 id="theme-title" className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">Theme</h1>
+                <p className="mt-2 text-sm leading-6 text-[#68766c]">Choose the look that feels right for your workspace.</p>
+                <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                  {([
+                    ['light', 'Light', 'A warm, bright workspace.', Sun],
+                    ['dark', 'Dark', 'A calm, low-light workspace.', Moon],
+                  ] as const).map(([value, label, description, Icon]) => (
+                    <button key={value} type="button" onClick={() => chooseTheme(value)} aria-pressed={theme === value} className={`rounded-2xl border p-5 text-left transition ${theme === value ? 'border-[#41644e] bg-[#edf2eb] ring-2 ring-[#41644e]/15' : 'border-[#e5e6dd] bg-white hover:border-[#bd6845]'}`}>
+                      <span className="flex items-center justify-between"><span className="grid size-11 place-items-center rounded-xl bg-[#20392e] text-[#efad85]"><Icon className="size-5" aria-hidden="true" /></span>{theme === value && <Check className="size-5 text-[#41644e]" aria-label="Selected" />}</span>
+                      <span className="mt-5 block font-semibold text-[#20392e]">{label}</span><span className="mt-1 block text-sm text-[#68766c]">{description}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#e5e6dd] bg-[#fbfaf6] p-4 text-sm leading-6 text-[#68766c]"><Palette className="mt-0.5 size-4 shrink-0 text-[#bd6845]" aria-hidden="true" />Your theme choice is saved in this browser and applied across the dashboard.</div>
+              </section>
+            )}
+
+            {section === 'overview' && <>
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">
@@ -359,6 +535,7 @@ export default function DashboardPage() {
                 </form>
               </section>
             </div>
+            </>}
           </main>
         </div>
       </div>
