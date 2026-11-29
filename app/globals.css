@@ -99,6 +99,25 @@
   color: #b8d2bd !important;
 }
 
+.theme-dark .delete-account-panel {
+  border-color: #59443b !important;
+  background-color: #302720 !important;
+}
+
+.theme-dark .delete-account-title {
+  color: #e6b49d !important;
+}
+
+.theme-dark .delete-account-description {
+  color: #d2c4ba !important;
+}
+
+.theme-dark .delete-account-button {
+  background-color: #65574c !important;
+  color: #f4eee7 !important;
+  opacity: 1 !important;
+}
+
 .theme-dark [class~="border-[#e5e6dd]"],
 .theme-dark [class~="border-[#d9ded6]"],
 .theme-dark [class~="border-[#e7e7dd]"],
