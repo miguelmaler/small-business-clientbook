@@ -58,6 +58,64 @@
   }
 }
 
+.theme-dark {
+  color-scheme: dark;
+}
+
+.theme-dark.dashboard-shell {
+  background-color: #111c16 !important;
+  color: #f1f4ee;
+}
+
+.theme-dark [class~="bg-[#f7f6f1]"],
+.theme-dark [class~="bg-[#fbfaf6]"] {
+  background-color: #111c16 !important;
+}
+
+.theme-dark [class~="bg-white"] {
+  background-color: #1b2b22 !important;
+}
+
+.theme-dark [class~="bg-[#edf2eb]"] {
+  background-color: #263d2f !important;
+}
+
+.theme-dark [class~="bg-[#fbefe8]"] {
+  background-color: #3e2d25 !important;
+}
+
+.theme-dark [class~="text-[#20392e]"],
+.theme-dark [class~="text-[#30463a]"] {
+  color: #f1f4ee !important;
+}
+
+.theme-dark [class~="text-[#68766c]"],
+.theme-dark [class~="text-[#8a948a]"],
+.theme-dark [class~="text-[#99a39a]"] {
+  color: #b7c3b9 !important;
+}
+
+.theme-dark [class~="text-[#41644e]"] {
+  color: #b8d2bd !important;
+}
+
+.theme-dark [class~="border-[#e5e6dd]"],
+.theme-dark [class~="border-[#d9ded6]"],
+.theme-dark [class~="border-[#e7e7dd]"],
+.theme-dark [class~="border-[#eef0e9]"] {
+  border-color: #35473b !important;
+}
+
+.theme-dark [class~="divide-[#e5e6dd]"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #35473b !important;
+}
+
+.theme-dark input,
+.theme-dark textarea,
+.theme-dark select {
+  color-scheme: dark;
+}
+
 @keyframes payment-dollar-flight {
   0% {
     opacity: 0;
