@@ -26,6 +26,11 @@ export async function signInAction(
     return { error: error.message };
   }
 
+  const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+    redirect("/auth/mfa");
+  }
+
   revalidatePath("/", "layout");
   redirect("/dashboard");
 }

@@ -3,27 +3,63 @@
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
+import Image from 'next/image';
 import { BrandLogo } from '@/components/brand-logo';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
+import { useCraftDeskLanguage, type CraftDeskLanguage } from '@/components/language-provider';
 import {
   ArrowUpRight,
+  Bell,
   Briefcase,
   CalendarDays,
   Check,
   CircleDollarSign,
   ChevronDown,
   DollarSign,
+  Eye,
+  Globe2,
   LockKeyhole,
+  Mail,
   Moon,
   Palette,
   Plus,
   Settings,
+  ShieldCheck,
   Sun,
   Users,
   UserRound,
 } from 'lucide-react';
 
 type DashboardSection = 'overview' | 'profile' | 'account' | 'theme';
+type AccountSettingsTab = 'email' | 'security' | 'privacy' | 'preferences' | 'notifications';
+type AccountPreferences = {
+  emailNotifications: boolean;
+  inAppNotifications: boolean;
+  accountSecurity: boolean;
+  clientsWorkspace: boolean;
+  jobsPayments: boolean;
+  productUpdates: boolean;
+  clientAlerts: boolean;
+  jobAlerts: boolean;
+  paymentAlerts: boolean;
+  optionalPreferences: boolean;
+  language: string;
+};
+
+const defaultAccountPreferences: AccountPreferences = {
+  emailNotifications: true,
+  inAppNotifications: true,
+  accountSecurity: true,
+  clientsWorkspace: true,
+  jobsPayments: true,
+  productUpdates: true,
+  clientAlerts: true,
+  jobAlerts: true,
+  paymentAlerts: true,
+  optionalPreferences: true,
+  language: 'en-US',
+};
+
 const supabase = createClient();
 
 interface Job {
@@ -51,6 +87,7 @@ export default function DashboardPage() {
   const [section, setSection] = useState<DashboardSection>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { theme, chooseTheme } = useCraftDeskTheme();
+  const { setLanguage } = useCraftDeskLanguage();
   const [profile, setProfile] = useState({ name: 'Your profile', email: '—', phone: '' });
   const [profileDraft, setProfileDraft] = useState({ name: '', email: '', phone: '' });
   const [profileEditOpen, setProfileEditOpen] = useState(false);
@@ -59,8 +96,14 @@ export default function DashboardPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const noProfileButtonRef = useRef<HTMLButtonElement>(null);
-  const [emailUpdates, setEmailUpdates] = useState(true);
-  const [jobReminders, setJobReminders] = useState(true);
+  const [accountSettingsTab, setAccountSettingsTab] = useState<AccountSettingsTab>('email');
+  const [accountPreferences, setAccountPreferences] = useState<AccountPreferences>(defaultAccountPreferences);
+  const [verifiedTotpFactor, setVerifiedTotpFactor] = useState<{ id: string; friendlyName: string | null } | null>(null);
+  const [mfaEnrollment, setMfaEnrollment] = useState<{ id: string; qrCode: string; secret: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaNotice, setMfaNotice] = useState<string | null>(null);
   const [updatingPaidJobId, setUpdatingPaidJobId] = useState<string | null>(null);
   const [jobToConfirmPaid, setJobToConfirmPaid] = useState<Job | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -104,19 +147,25 @@ export default function DashboardPage() {
     const savedPreferences = window.localStorage.getItem('craftdesk-account-preferences');
     if (savedPreferences) {
       try {
-        const preferences = JSON.parse(savedPreferences) as { emailUpdates?: boolean; jobReminders?: boolean };
-        if (typeof preferences.emailUpdates === 'boolean') setEmailUpdates(preferences.emailUpdates);
-        if (typeof preferences.jobReminders === 'boolean') setJobReminders(preferences.jobReminders);
+        const preferences = JSON.parse(savedPreferences) as Partial<AccountPreferences> & { emailUpdates?: boolean; jobReminders?: boolean };
+        setAccountPreferences({
+          ...defaultAccountPreferences,
+          ...preferences,
+          emailNotifications: typeof preferences.emailNotifications === 'boolean' ? preferences.emailNotifications : preferences.emailUpdates ?? true,
+          jobsPayments: typeof preferences.jobsPayments === 'boolean' ? preferences.jobsPayments : preferences.jobReminders ?? true,
+        });
       } catch {
         window.localStorage.removeItem('craftdesk-account-preferences');
       }
     }
   }, []);
 
-  const saveAccountPreferences = (next: { emailUpdates: boolean; jobReminders: boolean }) => {
-    setEmailUpdates(next.emailUpdates);
-    setJobReminders(next.jobReminders);
-    window.localStorage.setItem('craftdesk-account-preferences', JSON.stringify(next));
+  const updateAccountPreferences = (changes: Partial<AccountPreferences>) => {
+    setAccountPreferences((current) => {
+      const next = { ...current, ...changes };
+      window.localStorage.setItem('craftdesk-account-preferences', JSON.stringify(next));
+      return next;
+    });
   };
 
   const startProfileEdit = () => {
@@ -176,6 +225,74 @@ export default function DashboardPage() {
   useEffect(() => {
     if (profileConfirmOpen) noProfileButtonRef.current?.focus();
   }, [profileConfirmOpen]);
+
+  const loadMfaStatus = async () => {
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (error) {
+      setMfaError(error.message || 'We couldn’t load your authenticator settings.');
+      return;
+    }
+    const factor = data.totp[0];
+    setVerifiedTotpFactor(factor ? { id: factor.id, friendlyName: factor.friendly_name || null } : null);
+  };
+
+  useEffect(() => {
+    if (section === 'account' && accountSettingsTab === 'security') {
+      setMfaError(null);
+      void loadMfaStatus();
+    }
+  }, [section, accountSettingsTab]);
+
+  const beginMfaEnrollment = async () => {
+    setMfaBusy(true);
+    setMfaError(null);
+    setMfaNotice(null);
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'CraftDesk authenticator' });
+    setMfaBusy(false);
+    if (error) {
+      setMfaError(error.message || 'We couldn’t start authenticator setup.');
+      return;
+    }
+    if (data.type !== 'totp') return;
+    setMfaEnrollment({ id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+  };
+
+  const cancelMfaEnrollment = async () => {
+    if (!mfaEnrollment) return;
+    setMfaBusy(true);
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: mfaEnrollment.id });
+    setMfaBusy(false);
+    if (error) {
+      setMfaError(error.message || 'We couldn’t cancel authenticator setup.');
+      return;
+    }
+    setMfaEnrollment(null);
+    setMfaCode('');
+    setMfaError(null);
+  };
+
+  const verifyMfaEnrollment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!mfaEnrollment) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaEnrollment.id });
+    if (challengeError) {
+      setMfaBusy(false);
+      setMfaError(challengeError.message || 'We couldn’t verify your authenticator code.');
+      return;
+    }
+    const { error } = await supabase.auth.mfa.verify({ factorId: mfaEnrollment.id, challengeId: challenge.id, code: mfaCode.trim() });
+    setMfaBusy(false);
+    if (error) {
+      setMfaError(error.message || 'That code wasn’t accepted. Check your authenticator app and try again.');
+      return;
+    }
+    setVerifiedTotpFactor({ id: mfaEnrollment.id, friendlyName: 'CraftDesk authenticator' });
+    setMfaEnrollment(null);
+    setMfaCode('');
+    setMfaNotice('Two-factor authentication is enabled for your account.');
+  };
 
   const sectionTitle = {
     overview: 'Your workspace',
@@ -468,31 +585,158 @@ export default function DashboardPage() {
               <section id="account" aria-labelledby="account-title" className="mx-auto max-w-4xl">
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Your workspace</p>
                 <h1 id="account-title" className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">Account settings</h1>
-                <p className="mt-2 text-sm leading-6 text-[#68766c]">Manage your notification and account preferences.</p>
-                <div className="mt-8 space-y-5 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-8">
-                  <div className="rounded-xl border border-[#eef0e9] bg-[#fbfaf6] p-5">
-                    <div className="flex items-start gap-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf2eb] text-[#41644e]"><Users className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold text-[#20392e]">Notifications</h2><p className="mt-1 text-sm leading-6 text-[#68766c]">Choose which updates you would like CraftDesk to send you. These preferences are saved in this browser.</p></div></div>
-                    <div className="mt-5 divide-y divide-[#e5e6dd]">
-                      {([
-                        { key: 'emailUpdates', label: 'Email updates', help: 'Account and important workspace updates.', enabled: emailUpdates },
-                        { key: 'jobReminders', label: 'Job reminders', help: 'Reminders about jobs that need a follow-up.', enabled: jobReminders },
-                      ] as const).map(({ key, label, help, enabled }) => (
-                        <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-4">
-                          <span><span className="block text-sm font-semibold text-[#30463a]">{label}</span><span className="mt-1 block text-sm text-[#8a948a]">{help}</span></span>
-                          <input
-                            type="checkbox"
-                            checked={enabled}
-                            onChange={(event) => saveAccountPreferences({ emailUpdates: key === 'emailUpdates' ? event.target.checked : emailUpdates, jobReminders: key === 'jobReminders' ? event.target.checked : jobReminders })}
-                            className="size-5 shrink-0 accent-[#41644e]"
-                          />
+                <p className="mt-2 text-sm leading-6 text-[#68766c]">Manage your notifications, security, and account preferences.</p>
+                <div className="mt-8 rounded-2xl border border-[#d9ded6] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-8">
+                  <div className="mb-6 rounded-xl border border-[#d9ded6] bg-[#edf2eb] px-4 py-3 text-sm leading-5 text-[#41644e]">
+                    Notification preferences are saved in this browser. Email delivery requires a configured CraftDesk email service. Theme, language, and privacy preferences are saved in this browser.
+                  </div>
+                  <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-[#d9ded6]" aria-label="Account settings sections">
+                    {([
+                      ['email', 'Email', Mail],
+                      ['security', 'Security', LockKeyhole],
+                      ['privacy', 'Privacy', Eye],
+                      ['preferences', 'Account preferences', Globe2],
+                      ['notifications', 'Notifications', Bell],
+                    ] as const).map(([tab, label, Icon]) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setAccountSettingsTab(tab)}
+                        aria-current={accountSettingsTab === tab ? 'page' : undefined}
+                        className={`flex shrink-0 items-center gap-2 rounded-t-xl px-4 py-3 text-sm font-semibold transition ${accountSettingsTab === tab ? 'border-b-2 border-[#41644e] bg-[#edf2eb] text-[#20392e]' : 'text-[#68766c] hover:bg-[#fbfaf6] hover:text-[#20392e]'}`}
+                      >
+                        <Icon className="size-4" aria-hidden="true" />{label}
+                      </button>
+                    ))}
+                  </nav>
+
+                  {accountSettingsTab === 'email' && (
+                    <div className="rounded-2xl border border-[#e5e6dd] p-5 sm:p-7">
+                      <h2 className="text-2xl font-semibold tracking-tight text-[#20392e]">Email</h2>
+                      <p className="mt-2 text-sm leading-6 text-[#68766c]">Choose which CraftDesk email updates you want to receive. Categories start enabled, and you can turn off any category.</p>
+                      <div className="mt-5 border-t border-[#e5e6dd] pt-5">
+                        <label className="flex cursor-pointer items-center justify-between gap-4">
+                          <span><span className="block text-sm font-semibold text-[#30463a]">Email notifications</span><span className="mt-1 block text-sm text-[#68766c]">Turn this off to pause all optional email categories.</span></span>
+                          <input type="checkbox" checked={accountPreferences.emailNotifications} onChange={(event) => updateAccountPreferences({ emailNotifications: event.target.checked })} className="size-5 shrink-0 accent-[#41644e]" />
                         </label>
-                      ))}
+                        <div className="mt-3 divide-y divide-[#e5e6dd]">
+                          {([
+                            ['accountSecurity', 'Account and security', 'Sign-in, password, and account security updates.'],
+                            ['clientsWorkspace', 'Clients and workspace', 'Client directory and workspace updates.'],
+                            ['jobsPayments', 'Jobs and payments', 'Job status, due dates, and payment updates.'],
+                            ['productUpdates', 'CraftDesk news', 'Optional product tips and feature announcements.'],
+                          ] as const).map(([key, label, help]) => (
+                            <label key={key} className={`flex items-center justify-between gap-4 py-4 ${accountPreferences.emailNotifications ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'}`}>
+                              <span><span className="block text-sm font-semibold text-[#30463a]">{label}</span><span className="mt-1 block text-sm text-[#8a948a]">{help}</span></span>
+                              <input type="checkbox" checked={accountPreferences[key]} disabled={!accountPreferences.emailNotifications} onChange={(event) => updateAccountPreferences({ [key]: event.target.checked })} className="size-5 shrink-0 accent-[#41644e]" />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-col gap-4 rounded-xl border border-[#eef0e9] p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fbefe8] text-[#bd6845]"><LockKeyhole className="size-5" aria-hidden="true" /></span><div><h2 className="font-semibold text-[#20392e]">Password and sign-in</h2><p className="mt-1 text-sm leading-6 text-[#68766c]">Update your password using the secure sign-in recovery flow.</p></div></div>
-                    <Link href="/auth/forgot-password" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#d9ded6] px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Manage password</Link>
-                  </div>
+                  )}
+
+                  {accountSettingsTab === 'security' && (
+                    <div className="rounded-2xl border border-[#e5e6dd] p-5 sm:p-7">
+                      <h2 className="text-2xl font-semibold tracking-tight text-[#20392e]">Security</h2>
+                      <p className="mt-2 text-sm leading-6 text-[#68766c]">Manage how you sign in and protect your CraftDesk account.</p>
+                      <div className="mt-5 border-t border-[#e5e6dd] py-5">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div><h3 className="font-semibold text-[#20392e]">Change password</h3><p className="mt-1 text-sm leading-6 text-[#68766c]">Update the password you use to sign in to CraftDesk.</p></div>
+                          <Link href="/auth/forgot-password" className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-[#d9ded6] bg-[#edf2eb] px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Change password</Link>
+                        </div>
+                      </div>
+                      <div className="border-t border-[#e5e6dd] pt-5">
+                        <h3 className="text-xl font-semibold text-[#20392e]">Two-factor authentication</h3>
+                        <p className="mt-2 text-sm leading-6 text-[#68766c]">Add a time-based authenticator code for extra protection at sign-in.</p>
+                        <div className="mt-4 rounded-xl border border-[#d9ded6] bg-[#edf2eb] p-4 text-sm leading-6 text-[#41644e]">
+                          <p className="font-semibold">Before you begin</p>
+                          <p className="mt-1">Install an authenticator app from your phone’s official app store. Start setup below, scan the QR code, then verify a current six-digit code. Two-factor authentication turns on only after verification.</p>
+                        </div>
+                        {mfaNotice && <p role="status" className="mt-4 rounded-xl border border-[#d9ded6] bg-[#edf2eb] px-4 py-3 text-sm text-[#41644e]">{mfaNotice}</p>}
+                        {mfaError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{mfaError}</p>}
+                        {verifiedTotpFactor ? (
+                          <div className="mt-5 flex flex-col gap-4 rounded-xl border border-[#d9ded6] p-5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#41644e]" aria-hidden="true" /><div><p className="font-semibold text-[#20392e]">Authenticator enabled</p><p className="mt-1 text-sm leading-6 text-[#68766c]">{verifiedTotpFactor.friendlyName || 'Your authenticator app'} is protecting your CraftDesk sign-in.</p></div></div>
+                            <span className="inline-flex items-center gap-2 self-start rounded-full bg-[#edf2eb] px-3 py-1.5 text-sm font-semibold text-[#41644e]"><Check className="size-4" aria-hidden="true" />Enabled</span>
+                          </div>
+                        ) : mfaEnrollment ? (
+                          <form onSubmit={verifyMfaEnrollment} className="mt-5 grid gap-5 rounded-xl border border-[#d9ded6] p-5 md:grid-cols-2">
+                            <div>
+                              <h4 className="font-semibold text-[#20392e]">1. Add your account</h4>
+                              <p className="mt-2 text-sm leading-6 text-[#68766c]">Open your authenticator app, choose Add account, then scan this QR code. You can also enter the setup key manually.</p>
+                              <Image src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(mfaEnrollment.qrCode)}`} alt="CraftDesk authenticator setup QR code" width={176} height={176} unoptimized className="mx-auto mt-4 h-44 w-44 rounded-xl border border-[#e5e6dd] bg-white p-2" />
+                              <details className="mt-3 text-sm text-[#68766c]"><summary className="cursor-pointer font-semibold text-[#41644e]">Can’t scan the QR code?</summary><p className="mt-2 break-all rounded-lg bg-[#fbfaf6] p-3 font-mono text-xs">{mfaEnrollment.secret}</p></details>
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-[#20392e]">2. Verify and enable</h4>
+                              <p className="mt-2 text-sm leading-6 text-[#68766c]">Enter the current six-digit code from your authenticator app. MFA is enabled after CraftDesk verifies it.</p>
+                              <label className="mt-5 block text-sm font-semibold text-[#30463a]" htmlFor="mfa-code">Authenticator code</label>
+                              <input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} className="mt-2 h-12 w-full rounded-xl border border-[#d9ded6] bg-white px-4 text-center text-lg tracking-[0.35em] text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                              <div className="mt-4 flex flex-wrap gap-3">
+                                <button type="button" disabled={mfaBusy} onClick={() => void cancelMfaEnrollment()} className="inline-flex h-11 items-center justify-center rounded-xl border border-[#d9ded6] px-4 text-sm font-semibold text-[#41644e] disabled:opacity-60">Cancel setup</button>
+                                <button type="submit" disabled={mfaBusy || mfaCode.length !== 6} className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#20392e] px-4 text-sm font-semibold text-white transition hover:bg-[#304d3e] disabled:cursor-not-allowed disabled:opacity-55">{mfaBusy ? 'Verifying…' : 'Verify and enable'}</button>
+                              </div>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="mt-5 rounded-xl border border-[#d9ded6] p-5">
+                            <h4 className="font-semibold text-[#20392e]">Authenticator app</h4>
+                            <p className="mt-1 text-sm leading-6 text-[#68766c]">Use a time-based authenticator app to generate a fresh sign-in code.</p>
+                            <button type="button" onClick={() => void beginMfaEnrollment()} disabled={mfaBusy} className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304d3e] disabled:opacity-60">{mfaBusy ? 'Starting setup…' : 'Set up authenticator'}</button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {accountSettingsTab === 'privacy' && (
+                    <div className="rounded-2xl border border-[#e5e6dd] p-5 sm:p-7">
+                      <h2 className="text-2xl font-semibold tracking-tight text-[#20392e]">Privacy</h2>
+                      <p className="mt-2 text-sm leading-6 text-[#68766c]">Your account and workspace information supports your use of CraftDesk.</p>
+                      <div className="mt-5 rounded-xl border border-[#d9ded6] bg-[#edf2eb] p-5"><h3 className="font-semibold text-[#30463a]">Privacy statement</h3><p className="mt-2 text-sm leading-6 text-[#41644e]">CraftDesk uses account information to provide contractor workspace features. Client and job details are available within your signed-in workspace. Browser storage keeps your sign-in session and remembers display, language, and communication preferences on this browser. We use this information to operate the service and support account security.</p></div>
+                      <div className="mt-5 border-t border-[#e5e6dd] py-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold text-[#20392e]">Required browser storage</h3><p className="mt-1 text-sm leading-6 text-[#68766c]">Supports sign-in and essential site preferences. It is always active.</p></div><span className="shrink-0 rounded-full border border-[#d9ded6] px-3 py-1.5 text-xs font-semibold text-[#41644e]">Required</span></div></div>
+                      <div className="border-t border-[#e5e6dd] py-5"><label className="flex cursor-pointer items-center justify-between gap-4"><span><span className="block text-sm font-semibold text-[#30463a]">Optional preferences</span><span className="mt-1 block text-sm leading-6 text-[#68766c]">Allow CraftDesk to remember optional browser preferences, including language and notification choices.</span></span><input type="checkbox" checked={accountPreferences.optionalPreferences} onChange={(event) => updateAccountPreferences({ optionalPreferences: event.target.checked })} className="size-5 shrink-0 accent-[#41644e]" /></label></div>
+                    </div>
+                  )}
+
+                  {accountSettingsTab === 'preferences' && (
+                    <div className="rounded-2xl border border-[#e5e6dd] p-5 sm:p-7">
+                      <h2 className="text-2xl font-semibold tracking-tight text-[#20392e]">Account preferences</h2>
+                      <p className="mt-2 text-sm leading-6 text-[#68766c]">Choose how CraftDesk presents account and workspace settings.</p>
+                      <div className="mt-5 grid gap-5 border-t border-[#e5e6dd] py-5 sm:grid-cols-[1fr_20rem] sm:items-center">
+                        <div><h3 className="font-semibold text-[#20392e]">Language</h3><p className="mt-1 text-sm leading-6 text-[#68766c]">Choose your preferred language for account settings.</p><p className="mt-2 text-xs text-[#8a948a]">Your language preference is saved in this browser.</p></div>
+                        <select value={accountPreferences.language} onChange={(event) => { const language = event.target.value as CraftDeskLanguage; setLanguage(language); updateAccountPreferences({ language }); }} aria-label="Preferred language" className="h-12 w-full rounded-xl border border-[#d9ded6] bg-white px-4 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15">
+                          <option value="en-US">English (US)</option>
+                          <option value="es">Español</option>
+                          <option value="pt">Português</option>
+                          <option value="fr">Français</option>
+                          <option value="it">Italiano</option>
+                          <option value="ja">日本語</option>
+                        </select>
+                      </div>
+                      <div className="delete-account-panel mt-3 rounded-xl border border-[#e5e6dd] bg-[#fbefe8] p-5"><h3 className="delete-account-title font-semibold text-[#bd6845]">Delete your account</h3><p className="delete-account-description mt-1 text-sm leading-6 text-[#68766c]">Account removal is handled by your CraftDesk project administrator. Contact them to discuss account closure and your stored workspace information.</p><button type="button" disabled className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">Delete account</button></div>
+                    </div>
+                  )}
+
+                  {accountSettingsTab === 'notifications' && (
+                    <div className="rounded-2xl border border-[#e5e6dd] p-5 sm:p-7">
+                      <h2 className="text-2xl font-semibold tracking-tight text-[#20392e]">Notifications</h2>
+                      <p className="mt-2 text-sm leading-6 text-[#68766c]">Choose which workspace reminders you want CraftDesk to show you.</p>
+                      <div className="mt-5 border-t border-[#e5e6dd] pt-5">
+                        <label className="flex cursor-pointer items-center justify-between gap-4"><span><span className="block text-sm font-semibold text-[#30463a]">Workspace notifications</span><span className="mt-1 block text-sm text-[#68766c]">Pause or resume optional notifications below.</span></span><input type="checkbox" checked={accountPreferences.inAppNotifications} onChange={(event) => updateAccountPreferences({ inAppNotifications: event.target.checked })} className="size-5 shrink-0 accent-[#41644e]" /></label>
+                        <div className="mt-3 divide-y divide-[#e5e6dd]">
+                          {([
+                            ['clientAlerts', 'Client updates', 'Changes to client contact details and notes.'],
+                            ['jobAlerts', 'Job reminders', 'Upcoming work and jobs that need a follow-up.'],
+                            ['paymentAlerts', 'Payment reminders', 'Bills that are due and payment status updates.'],
+                          ] as const).map(([key, label, help]) => (
+                            <label key={key} className={`flex items-center justify-between gap-4 py-4 ${accountPreferences.inAppNotifications ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'}`}><span><span className="block text-sm font-semibold text-[#30463a]">{label}</span><span className="mt-1 block text-sm text-[#8a948a]">{help}</span></span><input type="checkbox" checked={accountPreferences[key]} disabled={!accountPreferences.inAppNotifications} onChange={(event) => updateAccountPreferences({ [key]: event.target.checked })} className="size-5 shrink-0 accent-[#41644e]" /></label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </section>
             )}
