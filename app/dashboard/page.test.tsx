@@ -397,6 +397,7 @@ describe("settings", () => {
     await user.click(settings);
     expect(settings).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("heading", { level: 1, name: "Your profile" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#profile");
     expect(within(sidebar()).getByRole("button", { name: "Profile" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -405,6 +406,7 @@ describe("settings", () => {
     await user.click(within(sidebar()).getByRole("button", { name: "Account settings" }));
     expect(screen.getByRole("heading", { level: 1, name: "Account settings" })).toBeInTheDocument();
     expect(screen.getByText("Manage your CraftDesk workspace")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#account");
 
     await user.click(settings);
     expect(settings).toHaveAttribute("aria-expanded", "false");
@@ -424,6 +426,7 @@ describe("settings", () => {
     await user.click(within(tabs).getByRole("button", { name: "Theme" }));
     expect(screen.getByRole("heading", { level: 1, name: "Theme" })).toBeInTheDocument();
     expect(within(tabs).getByRole("button", { name: "Theme" })).toHaveAttribute("aria-current", "page");
+    expect(window.location.hash).toBe("#theme");
   });
 
   describe("profile", () => {

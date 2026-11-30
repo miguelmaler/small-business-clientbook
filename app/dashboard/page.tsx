@@ -311,10 +311,14 @@ export default function DashboardPage() {
     theme: 'Theme',
   }[section];
 
+  const selectSection = (target: DashboardSection) => {
+    setSection(target);
+    window.history.replaceState(null, '', target === 'overview' ? '/dashboard' : `/dashboard#${target}`);
+  };
+
   const returnToOverview = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
-    window.history.replaceState(null, '', '/dashboard');
-    setSection('overview');
+    selectSection('overview');
     setSettingsOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -461,7 +465,7 @@ export default function DashboardPage() {
                 aria-expanded={settingsOpen}
                 onClick={() => {
                   setSettingsOpen((open) => !open);
-                  if (!settingsOpen) setSection('profile');
+                  if (!settingsOpen) selectSection('profile');
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${settingsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
               >
@@ -478,7 +482,7 @@ export default function DashboardPage() {
                     <button
                       key={target}
                       type="button"
-                      onClick={() => setSection(target)}
+                      onClick={() => selectSection(target)}
                       aria-current={section === target ? 'page' : undefined}
                       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition ${section === target ? 'bg-white/10 font-semibold text-[#efad85]' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}
                     >
@@ -524,7 +528,7 @@ export default function DashboardPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => { setSettingsOpen(true); setSection('profile'); }}
+                onClick={() => { setSettingsOpen(true); selectSection('profile'); }}
                 className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden"
               >
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
@@ -540,7 +544,7 @@ export default function DashboardPage() {
                   ['account', 'Account settings'],
                   ['theme', 'Theme'],
                 ] as const).map(([target, label]) => (
-                  <button key={target} type="button" onClick={() => setSection(target)} aria-current={section === target ? 'page' : undefined} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${section === target ? 'border-[#41644e] bg-[#edf2eb] text-[#41644e]' : 'border-[#d9ded6] bg-white text-[#68766c]'}`}>
+                  <button key={target} type="button" onClick={() => selectSection(target)} aria-current={section === target ? 'page' : undefined} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${section === target ? 'border-[#41644e] bg-[#edf2eb] text-[#41644e]' : 'border-[#d9ded6] bg-white text-[#68766c]'}`}>
                     {label}
                   </button>
                 ))}
