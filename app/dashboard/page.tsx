@@ -147,12 +147,22 @@ export default function DashboardPage() {
     const savedPreferences = window.localStorage.getItem('craftdesk-account-preferences');
     if (savedPreferences) {
       try {
-        const preferences = JSON.parse(savedPreferences) as Partial<AccountPreferences> & { emailUpdates?: boolean; jobReminders?: boolean };
+        const preferences = JSON.parse(savedPreferences) as Record<string, unknown>;
+        const readBooleanPreference = (key: string, fallback: boolean) =>
+          typeof preferences[key] === 'boolean' ? preferences[key] as boolean : fallback;
         setAccountPreferences({
           ...defaultAccountPreferences,
-          ...preferences,
-          emailNotifications: typeof preferences.emailNotifications === 'boolean' ? preferences.emailNotifications : preferences.emailUpdates ?? true,
-          jobsPayments: typeof preferences.jobsPayments === 'boolean' ? preferences.jobsPayments : preferences.jobReminders ?? true,
+          emailNotifications: readBooleanPreference('emailNotifications', readBooleanPreference('emailUpdates', true)),
+          inAppNotifications: readBooleanPreference('inAppNotifications', true),
+          accountSecurity: readBooleanPreference('accountSecurity', true),
+          clientsWorkspace: readBooleanPreference('clientsWorkspace', true),
+          jobsPayments: readBooleanPreference('jobsPayments', readBooleanPreference('jobReminders', true)),
+          productUpdates: readBooleanPreference('productUpdates', true),
+          clientAlerts: readBooleanPreference('clientAlerts', true),
+          jobAlerts: readBooleanPreference('jobAlerts', true),
+          paymentAlerts: readBooleanPreference('paymentAlerts', true),
+          optionalPreferences: readBooleanPreference('optionalPreferences', true),
+          language: typeof preferences.language === 'string' ? preferences.language : defaultAccountPreferences.language,
         });
       } catch {
         window.localStorage.removeItem('craftdesk-account-preferences');

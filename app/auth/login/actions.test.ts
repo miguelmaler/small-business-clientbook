@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RedirectError } from "@/test/supabase-query-mock";
 import { signInAction } from "./actions";
 
-const { signInWithPassword, redirect, revalidatePath } = vi.hoisted(() => ({
+const { signInWithPassword, getAuthenticatorAssuranceLevel, redirect, revalidatePath } = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
+  getAuthenticatorAssuranceLevel: vi.fn(),
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { signInWithPassword } }),
+  createClient: async () => ({
+    auth: {
+      signInWithPassword,
+      mfa: { getAuthenticatorAssuranceLevel },
+    },
+  }),
 }));
 
 vi.mock("next/navigation", () => ({ redirect }));
@@ -25,6 +31,9 @@ const initialState = { error: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getAuthenticatorAssuranceLevel.mockResolvedValue({
+    data: { currentLevel: "aal1", nextLevel: "aal1" },
+  });
   redirect.mockImplementation((url: string) => {
     throw new RedirectError(url);
   });
@@ -68,5 +77,19 @@ describe("signInAction", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
     expect(redirect).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("sends users who need a second factor to MFA verification", async () => {
+    signInWithPassword.mockResolvedValue({ error: null });
+    getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+    });
+
+    await expect(
+      signInAction(initialState, form({ email: "jane@example.com", password: "secret123" })),
+    ).rejects.toEqual(new RedirectError("/auth/mfa"));
+
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(redirect).toHaveBeenCalledWith("/auth/mfa");
   });
 });

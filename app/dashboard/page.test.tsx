@@ -26,7 +26,10 @@ const spies = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: db.user } }) },
+    auth: {
+      getUser: async () => ({ data: { user: db.user } }),
+      mfa: { listFactors: async () => ({ data: { totp: [] }, error: null }) },
+    },
     from: (table: "jobs" | "clients") => ({
       select: (...args: unknown[]) => {
         spies.select(table, ...args);
@@ -457,59 +460,57 @@ describe("settings", () => {
   describe("account preferences", () => {
     const key = "craftdesk-account-preferences";
     const openAccount = () => window.history.replaceState(null, "", "/dashboard#account");
-
-    it("turns both notifications on by default", async () => {
+    const openAccountTab = async (tab: string) => {
       openAccount();
-      await renderDashboard();
-      expect(screen.getByRole("checkbox", { name: /Email updates/ })).toBeChecked();
-      expect(screen.getByRole("checkbox", { name: /Job reminders/ })).toBeChecked();
+      const user = await renderDashboard();
+      const tabs = screen.getByRole("navigation", { name: "Account settings sections" });
+      await user.click(within(tabs).getByRole("button", { name: tab }));
+      return user;
+    };
+
+    it("turns email notifications and categories on by default", async () => {
+      await openAccountTab("Email");
+      expect(screen.getByRole("checkbox", { name: /Email notifications/ })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /Jobs and payments/ })).toBeChecked();
     });
 
     it("loads saved preferences from this browser", async () => {
       window.localStorage.setItem(key, JSON.stringify({ emailUpdates: false, jobReminders: true }));
-      openAccount();
-      await renderDashboard();
-      expect(screen.getByRole("checkbox", { name: /Email updates/ })).not.toBeChecked();
-      expect(screen.getByRole("checkbox", { name: /Job reminders/ })).toBeChecked();
+      await openAccountTab("Email");
+      expect(screen.getByRole("checkbox", { name: /Email notifications/ })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /Jobs and payments/ })).toBeChecked();
     });
 
     it("ignores saved values that aren't true or false", async () => {
       window.localStorage.setItem(key, JSON.stringify({ emailUpdates: "no" }));
-      openAccount();
-      await renderDashboard();
-      expect(screen.getByRole("checkbox", { name: /Email updates/ })).toBeChecked();
+      await openAccountTab("Email");
+      expect(screen.getByRole("checkbox", { name: /Email notifications/ })).toBeChecked();
     });
 
     it("discards saved preferences that aren't valid JSON", async () => {
       window.localStorage.setItem(key, "{not json");
-      openAccount();
-      await renderDashboard();
+      await openAccountTab("Email");
       expect(window.localStorage.getItem(key)).toBeNull();
-      expect(screen.getByRole("checkbox", { name: /Email updates/ })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /Email notifications/ })).toBeChecked();
     });
 
     it("saves each change to this browser", async () => {
-      openAccount();
-      const user = await renderDashboard();
+      const user = await openAccountTab("Email");
 
-      await user.click(screen.getByRole("checkbox", { name: /Job reminders/ }));
-      expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({
-        emailUpdates: true,
-        jobReminders: false,
-      });
+      await user.click(screen.getByRole("checkbox", { name: /Jobs and payments/ }));
+      expect(JSON.parse(window.localStorage.getItem(key)!)).toMatchObject({ jobsPayments: false });
 
-      await user.click(screen.getByRole("checkbox", { name: /Email updates/ }));
-      expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual({
-        emailUpdates: false,
-        jobReminders: false,
+      await user.click(screen.getByRole("checkbox", { name: /Email notifications/ }));
+      expect(JSON.parse(window.localStorage.getItem(key)!)).toMatchObject({
+        emailNotifications: false,
+        jobsPayments: false,
       });
-      expect(screen.getByRole("checkbox", { name: /Email updates/ })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /Email notifications/ })).not.toBeChecked();
     });
 
     it("links to the password reset flow", async () => {
-      openAccount();
-      await renderDashboard();
-      expect(screen.getByRole("link", { name: "Manage password" })).toHaveAttribute(
+      await openAccountTab("Security");
+      expect(screen.getByRole("link", { name: "Change password" })).toHaveAttribute(
         "href",
         "/auth/forgot-password",
       );
