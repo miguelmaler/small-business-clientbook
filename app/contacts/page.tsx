@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
+import { ProfileMenu } from '@/components/profile-menu';
 import { ArrowUpRight, Briefcase, ChevronDown, LockKeyhole, Mail, MapPin, Moon, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users } from 'lucide-react';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
@@ -177,6 +178,7 @@ export default function ContactsPage() {
               <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
               </button>
+              <ProfileMenu theme={theme} />
             </div>
           </header>
 

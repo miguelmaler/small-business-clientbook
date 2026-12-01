@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import Image from 'next/image';
 import { BrandLogo } from '@/components/brand-logo';
+import { ProfileMenu } from '@/components/profile-menu';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 import { useCraftDeskLanguage, type CraftDeskLanguage } from '@/components/language-provider';
 import {
@@ -533,6 +534,13 @@ export default function DashboardPage() {
               >
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
               </button>
+              <ProfileMenu
+                theme={theme}
+                onSelectSection={(target) => {
+                  setSettingsOpen(true);
+                  selectSection(target);
+                }}
+              />
             </div>
           </header>
 
