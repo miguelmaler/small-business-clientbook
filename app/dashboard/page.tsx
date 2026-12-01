@@ -111,10 +111,21 @@ export default function DashboardPage() {
   const noPaymentButtonRef = useRef<HTMLButtonElement>(null);
   const paymentTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState('');
-  const [clientId, setClientId] = useState('');
+  const [newClientName, setNewClientName] = useState('');
+  const [newClientEmail, setNewClientEmail] = useState('');
+  const [newClientPhone, setNewClientPhone] = useState('');
+  const [newClientAddress, setNewClientAddress] = useState('');
+  const [newClientError, setNewClientError] = useState('');
+  const [newClientSuccess, setNewClientSuccess] = useState('');
+  const [newClientSaving, setNewClientSaving] = useState(false);
+  const [quickEntryMode, setQuickEntryMode] = useState<'job' | 'client'>('client');
+  const [newJobClientId, setNewJobClientId] = useState('');
+  const [newJobTitle, setNewJobTitle] = useState('');
+  const [newJobAmount, setNewJobAmount] = useState('');
+  const [newJobDescription, setNewJobDescription] = useState('');
+  const [newJobError, setNewJobError] = useState('');
+  const [newJobSuccess, setNewJobSuccess] = useState('');
+  const [newJobSaving, setNewJobSaving] = useState(false);
 
   const loadDashboardData = async () => {
     setLoading(true);
@@ -332,31 +343,81 @@ export default function DashboardPage() {
     }
   }, [jobToConfirmPaid]);
 
-  const handleCreateJob = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateClient = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setNewClientSaving(true);
+    setNewClientError('');
+    setNewClientSuccess('');
     const { data: { user } } = await supabase.auth.getUser();
-
-    const { error } = await supabase.from('jobs').insert([
-      {
-        user_id: user ? user.id : '00000000-0000-0000-0000-000000000000',
-        client_id: clientId,
-        title,
-        description,
-        status: 'pending',
-        amount: parseFloat(amount) || 0,
-        billed: false,
-        paid: false,
-      },
-    ]);
-
+    const { error } = await supabase.from('clients').insert([{
+      user_id: user?.id,
+      name: newClientName.trim(),
+      email: newClientEmail.trim() || null,
+      phone: newClientPhone.trim(),
+      address: newClientAddress.trim(),
+    }]);
+    setNewClientSaving(false);
     if (error) {
-      alert('Error creating job: ' + error.message);
-    } else {
-      setTitle('');
-      setDescription('');
-      setAmount('');
-      loadDashboardData();
+      setNewClientError('We couldn’t add this client. Please check the details and try again.');
+      return;
     }
+    setNewClientName('');
+    setNewClientEmail('');
+    setNewClientPhone('');
+    setNewClientAddress('');
+    await loadDashboardData();
+    setNewClientSuccess('Client added to your directory.');
+  };
+
+  const openQuickEntry = (mode: 'job' | 'client') => {
+    setQuickEntryMode(mode);
+    const targetHash = `#quick-entry-${mode}`;
+    if (window.location.hash !== targetHash) window.location.hash = targetHash;
+    window.requestAnimationFrame(() => {
+      document.getElementById('quick-entry')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  useEffect(() => {
+    const syncQuickEntryFromHash = () => {
+      const mode = window.location.hash === '#quick-entry-job'
+        ? 'job'
+        : window.location.hash === '#quick-entry-client'
+          ? 'client'
+          : null;
+      if (mode) openQuickEntry(mode);
+    };
+    syncQuickEntryFromHash();
+    window.addEventListener('hashchange', syncQuickEntryFromHash);
+    return () => window.removeEventListener('hashchange', syncQuickEntryFromHash);
+  }, []);
+
+  const handleCreateJob = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setNewJobSaving(true);
+    setNewJobError('');
+    setNewJobSuccess('');
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from('jobs').insert([{
+      user_id: user?.id,
+      client_id: newJobClientId,
+      title: newJobTitle.trim(),
+      description: newJobDescription.trim(),
+      amount: Number(newJobAmount) || 0,
+      status: 'pending',
+      billed: false,
+      paid: false,
+    }]);
+    setNewJobSaving(false);
+    if (error) {
+      setNewJobError('We couldn’t add this job. Please check the details and try again.');
+      return;
+    }
+    setNewJobTitle('');
+    setNewJobAmount('');
+    setNewJobDescription('');
+    await loadDashboardData();
+    setNewJobSuccess('Job added to your dashboard.');
   };
 
   const toggleJobPaid = async (job: Job) => {
@@ -805,13 +866,14 @@ export default function DashboardPage() {
                   Keep an eye on the jobs in motion and the people who make your business run.
                 </p>
               </div>
-              <a
-                href="#new-job"
+              <button
+                type="button"
+                onClick={() => openQuickEntry('job')}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Add a job
-              </a>
+              </button>
             </div>
 
             <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Business summary">
@@ -823,7 +885,7 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <p className="mt-5 text-3xl font-semibold tracking-tight text-[#20392e]">{clients.length}</p>
-                <p className="mt-1 text-xs text-[#8a948a]">People in your directory</p>
+                <p className="mt-1 text-xs text-[#8a948a]">Across all your clients</p>
               </article>
 
               <article className="rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)]">
@@ -834,12 +896,12 @@ export default function DashboardPage() {
                   </span>
                 </div>
                 <p className="mt-5 text-3xl font-semibold tracking-tight text-[#20392e]">{pendingJobs}</p>
-                <p className="mt-1 text-xs text-[#8a948a]">Ready for your next follow-up</p>
+                <p className="mt-1 text-xs text-[#8a948a]">Across all your clients</p>
               </article>
 
               <article className="rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:col-span-2 xl:col-span-1">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-[#68766c]">Paid revenue</p>
+                  <p className="text-sm font-medium text-[#68766c]">Total paid revenue</p>
                   <span className="grid size-10 place-items-center rounded-xl bg-[#f1f0e3] text-[#78763d]">
                     <CircleDollarSign className="size-5" aria-hidden="true" />
                   </span>
@@ -847,7 +909,7 @@ export default function DashboardPage() {
                 <p className="mt-5 text-3xl font-semibold tracking-tight text-[#20392e]">
                   ${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
-                <p className="mt-1 text-xs text-[#8a948a]">From completed, paid work</p>
+                <p className="mt-1 text-xs text-[#8a948a]">Across all your clients</p>
               </article>
             </section>
 
@@ -934,77 +996,69 @@ export default function DashboardPage() {
                 )}
               </section>
 
-              <section id="new-job" className="scroll-mt-6 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6">
+              <section id="quick-entry" className="scroll-mt-6 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6">
                 <div className="mb-6">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bd6845]">Quick entry</p>
-                  <h2 className="mt-2 text-lg font-semibold tracking-tight text-[#20392e]">Add a job</h2>
-                  <p className="mt-1 text-sm text-[#8a948a]">Keep the next piece of work moving.</p>
+                  <h2 className="mt-2 text-lg font-semibold tracking-tight text-[#20392e]">{quickEntryMode === 'job' ? 'Add a job' : 'Add a client'}</h2>
+                  <p className="mt-1 text-sm text-[#8a948a]">{quickEntryMode === 'job' ? 'Keep the next piece of work moving.' : 'Save the details you need to stay in touch.'}</p>
                 </div>
 
-                <form onSubmit={handleCreateJob} className="space-y-4">
-                  <div className="grid gap-2">
-                    <label htmlFor="job-client" className="text-sm font-medium text-[#30463a]">Client</label>
-                    <select
-                      id="job-client"
-                      required
-                      value={clientId}
-                      onChange={(e) => setClientId(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15"
-                    >
-                      <option value="">Select a client</option>
-                      {clients.map((client) => (
-                        <option key={client.id} value={client.id}>{client.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="grid gap-2">
-                    <label htmlFor="job-title" className="text-sm font-medium text-[#30463a]">Job title</label>
-                    <input
-                      id="job-title"
-                      type="text"
-                      placeholder="Kitchen remodel"
-                      required
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <label htmlFor="job-amount" className="text-sm font-medium text-[#30463a]">Amount</label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#8a948a]">$</span>
-                      <input
-                        id="job-amount"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        required
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white pl-7 pr-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15"
-                      />
+                {quickEntryMode === 'job' ? (
+                  <form onSubmit={handleCreateJob} className="space-y-4">
+                    <div className="grid gap-2">
+                      <label htmlFor="dashboard-job-client" className="text-sm font-medium text-[#30463a]">Client</label>
+                      <select id="dashboard-job-client" required value={newJobClientId} onChange={(event) => setNewJobClientId(event.target.value)} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15">
+                        <option value="">Select a client</option>
+                        {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+                      </select>
                     </div>
+                    <div className="grid gap-2">
+                      <label htmlFor="dashboard-job-title" className="text-sm font-medium text-[#30463a]">Job title</label>
+                      <input id="dashboard-job-title" required value={newJobTitle} onChange={(event) => setNewJobTitle(event.target.value)} placeholder="Kitchen remodel" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                    </div>
+                    <div className="grid gap-2">
+                      <label htmlFor="dashboard-job-amount" className="text-sm font-medium text-[#30463a]">Amount</label>
+                      <div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#8a948a]">$</span><input id="dashboard-job-amount" required type="number" min="0" step="0.01" value={newJobAmount} onChange={(event) => setNewJobAmount(event.target.value)} placeholder="0.00" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white pl-7 pr-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+                    </div>
+                    <div className="grid gap-2">
+                      <label htmlFor="dashboard-job-description" className="text-sm font-medium text-[#30463a]">Description <span className="font-normal text-[#99a39a]">(optional)</span></label>
+                      <textarea id="dashboard-job-description" rows={3} value={newJobDescription} onChange={(event) => setNewJobDescription(event.target.value)} placeholder="A few details about the work" className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                    </div>
+                    {clients.length === 0 && <p className="text-sm text-[#8a948a]">Add a client before creating a job.</p>}
+                    {newJobError && <p role="alert" className="text-sm text-red-700">{newJobError}</p>}
+                    {newJobSuccess && <p role="status" className="text-sm text-[#41644e]">{newJobSuccess}</p>}
+                    <button type="submit" disabled={newJobSaving || clients.length === 0} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737] disabled:cursor-not-allowed disabled:opacity-60"><Plus className="size-4" aria-hidden="true" />{newJobSaving ? 'Adding job…' : 'Add job'}</button>
+                  </form>
+                ) : (
+                <form onSubmit={handleCreateClient} className="space-y-4">
+                  <div className="grid gap-2">
+                    <label htmlFor="dashboard-client-name" className="text-sm font-medium text-[#30463a]">Client name</label>
+                    <input id="dashboard-client-name" required value={newClientName} onChange={(event) => setNewClientName(event.target.value)} placeholder="Jordan Lee" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
                   </div>
                   <div className="grid gap-2">
-                    <label htmlFor="job-description" className="text-sm font-medium text-[#30463a]">Description <span className="font-normal text-[#99a39a]">(optional)</span></label>
-                    <textarea
-                      id="job-description"
-                      rows={3}
-                      placeholder="A few details about the work"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15"
-                    />
+                    <label htmlFor="dashboard-client-email" className="text-sm font-medium text-[#30463a]">Email <span className="font-normal text-[#99a39a]">(optional)</span></label>
+                    <input id="dashboard-client-email" type="email" value={newClientEmail} onChange={(event) => setNewClientEmail(event.target.value)} placeholder="jordan@example.com" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
                   </div>
+                  <div className="grid gap-2">
+                    <label htmlFor="dashboard-client-phone" className="text-sm font-medium text-[#30463a]">Phone</label>
+                    <input id="dashboard-client-phone" type="tel" required value={newClientPhone} onChange={(event) => setNewClientPhone(event.target.value)} placeholder="(555) 555-0123" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                  </div>
+                  <div className="grid gap-2">
+                    <label htmlFor="dashboard-client-address" className="text-sm font-medium text-[#30463a]">Address</label>
+                    <input id="dashboard-client-address" required value={newClientAddress} onChange={(event) => setNewClientAddress(event.target.value)} placeholder="Street, city, state" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none transition placeholder:text-[#99a39a] focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" />
+                  </div>
+                  {newClientError && <p role="alert" className="text-sm text-red-700">{newClientError}</p>}
+                  {newClientSuccess && <p role="status" className="text-sm text-[#41644e]">{newClientSuccess}</p>}
                   <button
                     type="submit"
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
+                    disabled={newClientSaving}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Plus className="size-4" aria-hidden="true" />
-                    Create job
+                    {newClientSaving ? 'Adding client…' : 'Add client'}
                   </button>
                 </form>
+                )}
               </section>
             </div>
             </>}
