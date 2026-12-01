@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
-import { ArrowUpRight, Briefcase, ChevronDown, LockKeyhole, Mail, MapPin, Moon, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, LockKeyhole, Mail, MapPin, Moon, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users } from 'lucide-react';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
 const supabase = createClient();
@@ -21,6 +21,20 @@ interface Client {
   created_at: string;
 }
 
+interface Job {
+  id: string;
+  client_id: string;
+  title: string;
+  description: string | null;
+  amount: number;
+  status: string;
+  billed: boolean;
+  paid: boolean;
+  started_at: string | null;
+  payment_due_at: string | null;
+  created_at: string;
+}
+
 export default function ContactsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +47,46 @@ export default function ContactsPage() {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [clientsOpen, setClientsOpen] = useState(true);
+  const [mobileClientsOpen, setMobileClientsOpen] = useState(false);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobTitle, setJobTitle] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [jobAmount, setJobAmount] = useState('');
+  const [jobStartDate, setJobStartDate] = useState('');
+  const [jobDueDate, setJobDueDate] = useState('');
+  const [jobError, setJobError] = useState('');
+  const [jobSuccess, setJobSuccess] = useState('');
+  const [jobSubmitting, setJobSubmitting] = useState(false);
+  const [paymentJob, setPaymentJob] = useState<Job | null>(null);
+  const [paymentError, setPaymentError] = useState('');
+  const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
   const { theme } = useCraftDeskTheme();
+
+  const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
+
+  const fetchJobs = async (clientId: string) => {
+    setJobsLoading(true);
+    const { data, error } = await supabase.from('jobs').select('*').eq('client_id', clientId).order('created_at', { ascending: false });
+    if (error) {
+      setJobError('We couldn’t load this client’s jobs. Please try again.');
+      setJobs([]);
+    } else {
+      setJobs((data || []) as Job[]);
+      setJobError('');
+    }
+    setJobsLoading(false);
+  };
+
+  const openClient = (clientId: string) => {
+    setSelectedClientId(clientId);
+    setMobileClientsOpen(false);
+    setJobError('');
+    setJobSuccess('');
+    void fetchJobs(clientId);
+  };
 
   const fetchClients = async () => {
     setLoading(true);
@@ -53,6 +106,56 @@ export default function ContactsPage() {
   useEffect(() => {
     fetchClients();
   }, []);
+
+  const handleAddJob = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedClient) return;
+    setJobSubmitting(true);
+    setJobError('');
+    setJobSuccess('');
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from('jobs').insert([{
+      user_id: user?.id,
+      client_id: selectedClient.id,
+      title: jobTitle.trim(),
+      description: jobDescription.trim(),
+      amount: Number(jobAmount) || 0,
+      status: 'pending',
+      billed: false,
+      paid: false,
+      started_at: jobStartDate || null,
+      payment_due_at: jobDueDate || null,
+    }]);
+    setJobSubmitting(false);
+    if (error) {
+      setJobError('We couldn’t add this job. Please try again.');
+      return;
+    }
+    setJobTitle('');
+    setJobDescription('');
+    setJobAmount('');
+    setJobStartDate('');
+    setJobDueDate('');
+    await fetchJobs(selectedClient.id);
+    setJobSuccess('The job was added to this client.');
+  };
+
+  const togglePaid = async (job: Job) => {
+    setUpdatingJobId(job.id);
+    setPaymentError('');
+    const { error } = await supabase.from('jobs')
+      .update({ paid: !job.paid, billed: true, status: !job.paid ? 'done' : 'pending' })
+      .eq('id', job.id);
+    if (error) {
+      setPaymentError('We couldn’t update the payment status. Please try again.');
+      setUpdatingJobId(null);
+      return;
+    }
+    setJobs((current) => current.map((item) => item.id === job.id
+      ? { ...item, paid: !job.paid, billed: true, status: !job.paid ? 'done' : 'pending' }
+      : item));
+    setUpdatingJobId(null);
+  };
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,14 +212,22 @@ export default function ContactsPage() {
               <Briefcase className="size-4" aria-hidden="true" />
               Dashboard
             </Link>
-            <Link
-              href="/contacts"
-              className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold text-white"
-              aria-current="page"
-            >
-              <Users className="size-4 text-[#efad85]" aria-hidden="true" />
-              Clients
-            </Link>
+            <div>
+              <button type="button" aria-expanded={clientsOpen} onClick={() => setClientsOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold text-white">
+                <span className="flex items-center gap-3"><Users className="size-4 text-[#efad85]" aria-hidden="true" />Clients</span>
+                <ChevronDown className={`size-4 transition-transform ${clientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {clientsOpen && (
+                <div className="ml-4 mt-1 max-h-64 space-y-1 overflow-y-auto border-l border-white/15 pl-3">
+                  {clients.map((client) => (
+                    <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`block w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-white/15 font-semibold text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
+                      {client.name}
+                    </button>
+                  ))}
+                  {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                </div>
+              )}
+            </div>
             <div>
               <button
                 type="button"
@@ -178,6 +289,9 @@ export default function ContactsPage() {
               <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
               </button>
+              <button type="button" aria-expanded={mobileClientsOpen} onClick={() => setMobileClientsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
+                <Users className="size-4" aria-hidden="true" /><span>Clients</span><ChevronDown className={`size-4 transition-transform ${mobileClientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
               <ProfileMenu theme={theme} />
             </div>
           </header>
@@ -196,6 +310,35 @@ export default function ContactsPage() {
                 ))}
               </nav>
             )}
+            {mobileClientsOpen && (
+              <nav className="mb-6 grid gap-2 rounded-2xl border border-[#e5e6dd] bg-white p-3 lg:hidden" aria-label="Clients">
+                {clients.map((client) => <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-[#edf2eb] font-semibold text-[#41644e]' : 'text-[#30463a] hover:bg-[#f7f6f1]'}`}>{client.name}</button>)}
+                {!loading && clients.length === 0 && <p className="px-3 py-2 text-sm text-[#8a948a]">No clients yet</p>}
+              </nav>
+            )}
+            {selectedClient ? (
+              <>
+                <button type="button" onClick={() => setSelectedClientId(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#41644e] hover:text-[#20392e]"><ArrowLeft className="size-4" aria-hidden="true" />All clients</button>
+                <div className="mt-5"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Client dashboard</p><h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">{selectedClient.name}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#68766c]">Jobs, payment status, and dates for this client.</p></div>
+                <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
+                  <section className="rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6" aria-labelledby="client-jobs-heading">
+                    <div className="flex items-start justify-between gap-4"><div><h2 id="client-jobs-heading" className="text-lg font-semibold tracking-tight text-[#20392e]">{selectedClient.name}&apos;s jobs</h2><p className="mt-1 text-sm text-[#8a948a]">Track work and payment dates.</p></div><span className="grid size-10 place-items-center rounded-xl bg-[#f7f6f1] text-[#41644e]"><CalendarDays className="size-5" aria-hidden="true" /></span></div>
+                    {paymentError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{paymentError}</p>}
+                    {jobError && !jobsLoading && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{jobError}</p>}
+                    {jobsLoading ? <p className="py-12 text-center text-sm text-[#8a948a]">Loading jobs…</p> : jobs.length === 0 ? <div className="mt-6 rounded-xl border border-dashed border-[#d9ded6] bg-[#fbfaf6] px-5 py-10 text-center"><h3 className="text-sm font-semibold text-[#30463a]">No jobs for {selectedClient.name} yet</h3><p className="mt-1 text-sm text-[#8a948a]">Add the first job to start tracking this client’s work.</p></div> : <div className="mt-6 divide-y divide-[#eef0e9]">{jobs.map((job) => <article key={job.id} className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-[#20392e]">{job.title}</h3><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${job.paid ? 'bg-[#edf2eb] text-[#41644e]' : job.status === 'done' ? 'bg-[#f1f0e3] text-[#78763d]' : 'bg-[#fbefe8] text-[#a95737]'}`}>{job.paid ? 'Paid' : job.status === 'done' ? 'Completed' : 'In progress'}</span></div><p className="mt-2 text-sm font-semibold text-[#30463a]">${Number(job.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p><div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#8a948a]"><span>Started: {new Date(job.started_at || job.created_at).toLocaleDateString()}</span><span>Payment due: {job.payment_due_at ? new Date(`${job.payment_due_at}T00:00:00`).toLocaleDateString() : 'Not set'}</span></div></div><button type="button" disabled={updatingJobId !== null} onClick={() => job.paid ? void togglePaid(job) : setPaymentJob(job)} className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-60 ${job.paid ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943] hover:border-[#9dbba5]' : 'border-[#20392e] bg-[#20392e] text-white hover:bg-[#304b3d]'}`}>{job.paid ? <Check className="size-3.5" aria-hidden="true" /> : <CircleDollarSign className="size-3.5" aria-hidden="true" />}{job.paid ? 'Paid' : 'Mark as paid'}</button></article>)}</div>}
+                  </section>
+                  <section id="new-job" className="scroll-mt-6 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6"><div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bd6845]">Quick entry</p><h2 className="mt-2 text-lg font-semibold tracking-tight text-[#20392e]">Add a job</h2><p className="mt-1 text-sm text-[#8a948a]">Add work for {selectedClient.name}.</p></div>
+                    <form onSubmit={handleAddJob} className="space-y-4"><div className="grid gap-2"><label htmlFor="client-job-title" className="text-sm font-medium text-[#30463a]">Job title</label><input id="client-job-title" required value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} placeholder="Kitchen remodel" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+                      <div className="grid gap-2"><label htmlFor="client-job-amount" className="text-sm font-medium text-[#30463a]">Price</label><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#8a948a]">$</span><input id="client-job-amount" type="number" step="0.01" min="0" required value={jobAmount} onChange={(event) => setJobAmount(event.target.value)} placeholder="0.00" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white pl-7 pr-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div></div>
+                      <div className="grid gap-2"><label htmlFor="client-job-start" className="text-sm font-medium text-[#30463a]">Start date</label><input id="client-job-start" type="date" value={jobStartDate} onChange={(event) => setJobStartDate(event.target.value)} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+                      <div className="grid gap-2"><label htmlFor="client-job-due" className="text-sm font-medium text-[#30463a]">Payment due</label><input id="client-job-due" type="date" value={jobDueDate} onChange={(event) => setJobDueDate(event.target.value)} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+                      <div className="grid gap-2"><label htmlFor="client-job-description" className="text-sm font-medium text-[#30463a]">Description <span className="font-normal text-[#99a39a]">(optional)</span></label><textarea id="client-job-description" rows={3} value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} placeholder="A few details about the work" className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+                      {jobError && <p role="alert" className="text-sm text-red-700">{jobError}</p>}{jobSuccess && <p role="status" className="text-sm text-[#41644e]">{jobSuccess}</p>}<button type="submit" disabled={jobSubmitting} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737] disabled:opacity-60"><Plus className="size-4" aria-hidden="true" />{jobSubmitting ? 'Adding job…' : 'Add job'}</button>
+                    </form>
+                  </section>
+                </div>
+              </>
+            ) : <>
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">
@@ -403,9 +546,24 @@ export default function ContactsPage() {
                 </form>
               </section>
             </div>
+            </>}
           </main>
         </div>
       </div>
+      {paymentJob && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#17251e]/50 p-4 backdrop-blur-[2px]">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="client-payment-title" aria-describedby="client-payment-description" className="w-full max-w-md rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)]">
+            <span className="grid size-11 place-items-center rounded-xl bg-[#fbefe8] text-[#bd6845]"><CircleDollarSign className="size-5" aria-hidden="true" /></span>
+            <h2 id="client-payment-title" className="mt-5 text-xl font-semibold text-[#20392e]">Confirm payment status</h2>
+            <p id="client-payment-description" className="mt-3 text-sm leading-6 text-[#68766c]">This item seems not to be paid, a bill needs to be processed, are you sure you want to continue?</p>
+            <p className="mt-3 rounded-xl bg-[#f7f6f1] px-4 py-3 text-sm font-semibold text-[#30463a]">{paymentJob.title}</p>
+            <div className="mt-7 flex justify-between gap-3">
+              <button type="button" onClick={() => setPaymentJob(null)} className="h-11 min-w-24 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e]">No</button>
+              <button type="button" onClick={() => { const job = paymentJob; setPaymentJob(null); void togglePaid(job); }} className="h-11 min-w-24 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white">Yes</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

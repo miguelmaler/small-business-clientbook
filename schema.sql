@@ -53,6 +53,8 @@ create table public.jobs (
   amount numeric(12, 2) not null default 0,
   billed boolean not null default false,
   paid boolean not null default false,
+  started_at date,
+  payment_due_at date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
 
