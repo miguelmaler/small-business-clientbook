@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { UserRound } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { LogOut, UserRound } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 type ProfileSection = 'profile' | 'account' | 'theme';
 
@@ -19,10 +21,31 @@ const sections: Array<{ id: ProfileSection; label: string }> = [
 
 export function ProfileMenu({ theme, onSelectSection }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const router = useRouter();
   const isDark = theme === 'dark';
   const menuClass = isDark
     ? 'border-white/15 bg-[#172a22] text-white'
     : 'border-[#d9ded6] bg-white text-[#20392e]';
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+    setLogoutError(null);
+
+    const { error } = await createClient().auth.signOut();
+    if (error) {
+      setLogoutError('Could not log out. Please try again.');
+      setIsLoggingOut(false);
+      return;
+    }
+
+    setOpen(false);
+    router.replace('/auth/login');
+    router.refresh();
+  };
 
   return (
     <div className="relative">
@@ -63,6 +86,18 @@ export function ProfileMenu({ theme, onSelectSection }: ProfileMenuProps) {
               {label}
             </Link>
           ))}
+          <div aria-hidden="true" className={`my-1.5 border-t ${isDark ? 'border-white/15' : 'border-[#e7e7dd]'}`} />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition disabled:cursor-wait disabled:opacity-60 ${isDark ? 'text-[#efad85] hover:bg-white/10' : 'text-[#a94f37] hover:bg-[#f7f6f1]'}`}
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+            {isLoggingOut ? 'Logging out…' : 'Log out'}
+          </button>
+          {logoutError && <p role="alert" className="px-3 pb-2 text-xs text-[#a94f37]">{logoutError}</p>}
         </nav>
       )}
     </div>
