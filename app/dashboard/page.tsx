@@ -436,7 +436,7 @@ export default function DashboardPage() {
   return (
     <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="hidden min-h-screen flex-col bg-[#20392e] px-7 py-8 text-white lg:flex">
+        <aside className="sticky top-0 hidden h-screen min-h-screen self-start flex-col overflow-y-auto bg-[#20392e] px-7 py-8 text-white lg:flex">
           <BrandLogo href="/dashboard" light onClick={returnToOverview} />
           <p className="mt-3 text-xs leading-5 text-white/55">
             A little more organized, every day.
