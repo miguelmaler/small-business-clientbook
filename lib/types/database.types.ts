@@ -60,6 +60,8 @@ export type Database = {
           id: string
           paid: boolean
           status: string
+          started_at: string | null
+          payment_due_at: string | null
           title: string
           updated_at: string
           user_id: string
@@ -73,6 +75,8 @@ export type Database = {
           id?: string
           paid?: boolean
           status?: string
+          started_at?: string | null
+          payment_due_at?: string | null
           title: string
           updated_at?: string
           user_id?: string
@@ -86,6 +90,8 @@ export type Database = {
           id?: string
           paid?: boolean
           status?: string
+          started_at?: string | null
+          payment_due_at?: string | null
           title?: string
           updated_at?: string
           user_id?: string
