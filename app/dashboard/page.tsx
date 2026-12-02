@@ -129,7 +129,11 @@ export default function DashboardPage() {
     ]);
 
     if (jobsRes.data) setJobs(jobsRes.data);
-    if (clientsRes.data) setClients(clientsRes.data);
+    if (clientsRes.data) {
+      setClients([...clientsRes.data].sort((first, second) =>
+        first.name.localeCompare(second.name, undefined, { sensitivity: 'base' }),
+      ));
+    }
     setLoading(false);
   };
 

@@ -56,8 +56,9 @@ interface JobEditDraft {
 
 export default function ContactsPage() {
   const [clients, setClients] = useState<Client[]>([]);
-  const [requestedClientId] = useState(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('clientId'));
+  const [requestedClientId, setRequestedClientId] = useState<string | null>(null);
   const handledRequestedClientId = useRef<string | null>(null);
+  const jobRequestVersion = useRef(0);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -100,8 +101,10 @@ export default function ContactsPage() {
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
 
   const fetchJobs = useCallback(async (clientId: string) => {
+    const requestVersion = ++jobRequestVersion.current;
     setJobsLoading(true);
     const { data, error } = await supabase.from('jobs').select('*').eq('client_id', clientId).order('created_at', { ascending: false });
+    if (requestVersion !== jobRequestVersion.current) return;
     if (error) {
       setJobError('We couldn’t load this client’s jobs. Please try again.');
       setJobs([]);
@@ -115,14 +118,17 @@ export default function ContactsPage() {
   const openClient = useCallback((clientId: string) => {
     setSelectedClientId(clientId);
     setMobileClientsOpen(false);
+    setJobs([]);
     setJobError('');
     setJobSuccess('');
     void fetchJobs(clientId);
   }, [fetchJobs]);
 
   const showAllClients = () => {
+    jobRequestVersion.current += 1;
     setSelectedClientId(null);
     setJobs([]);
+    setJobsLoading(false);
     setJobError('');
     setJobSuccess('');
   };
@@ -132,7 +138,7 @@ export default function ContactsPage() {
     const { data, error } = await supabase
       .from('clients')
       .select('*')
-      .order('created_at', { ascending: false });
+      .order('name', { ascending: true });
 
     if (error) {
       console.error('Error loading clients:', error.message);
@@ -144,6 +150,7 @@ export default function ContactsPage() {
 
   useEffect(() => {
     fetchClients();
+    setRequestedClientId(new URLSearchParams(window.location.search).get('clientId'));
   }, []);
 
   useEffect(() => {
@@ -155,6 +162,7 @@ export default function ContactsPage() {
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.delete('clientId');
     window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+    setRequestedClientId(null);
   }, [clients, loading, openClient, requestedClientId]);
 
   useEffect(() => {
@@ -262,7 +270,9 @@ export default function ContactsPage() {
       setClientEditError('We couldn’t save these client details. Please try again.');
       return;
     }
-    setClients((current) => current.map((client) => client.id === selectedClient.id ? { ...client, ...updatedClient } : client));
+    setClients((current) => current
+      .map((client) => client.id === selectedClient.id ? { ...client, ...updatedClient } : client)
+      .sort((first, second) => first.name.localeCompare(second.name, undefined, { sensitivity: 'base' })));
     setClientEditOpen(false);
   };
 

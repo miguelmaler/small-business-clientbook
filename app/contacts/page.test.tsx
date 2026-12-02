@@ -51,7 +51,12 @@ vi.mock("@/lib/supabase/client", () => ({
       const query = {
         select: () => query,
         eq: () => query,
-        order: async () => ({ data: table === "clients" ? mockClients : mockJobs, error: null }),
+        order: async () => ({
+          data: table === "clients"
+            ? [...mockClients].sort((first, second) => first.name.localeCompare(second.name, undefined, { sensitivity: "base" }))
+            : mockJobs,
+          error: null,
+        }),
         update: (values: Record<string, unknown>) => ({
           eq: (column: string, id: string) => mockDatabase.update(table, values, column, id),
         }),
@@ -87,6 +92,29 @@ vi.mock("next/navigation", () => ({
 }));
 
 beforeEach(() => {
+  mockClients.splice(0, mockClients.length, {
+    id: "c1",
+    user_id: "u1",
+    name: "Jane Doe",
+    email: "jane@example.com",
+    phone: "555-0100",
+    address: "1 Main St",
+    notes: null,
+    created_at: "2026-01-01T00:00:00Z",
+  });
+  mockJobs.splice(0, mockJobs.length, {
+    id: "j1",
+    client_id: "c1",
+    title: "Kitchen Remodel",
+    description: "Replace cabinets",
+    amount: 4500,
+    status: "pending",
+    billed: false,
+    paid: false,
+    started_at: "2026-11-18",
+    payment_due_at: null,
+    created_at: "2026-11-18T00:00:00Z",
+  });
   window.history.replaceState(null, "", "/contacts");
   mockDatabase.update.mockClear();
   mockExport.appendSheet.mockClear();
@@ -141,6 +169,26 @@ describe("client directory layout", () => {
     await waitFor(() => expect(sidebarNavigation.getByRole("button", { name: "All clients" })).toHaveAttribute("aria-current", "page"));
     await waitFor(() => expect(screen.getAllByRole("heading", { name: "Your clients" }).length).toBeGreaterThan(0));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Jane Doe's jobs" })).not.toBeInTheDocument());
+  });
+
+  it("keeps clients alphabetical and opens the exact client selected", async () => {
+    mockClients.splice(
+      0,
+      mockClients.length,
+      { id: "c-ed", user_id: "u1", name: "Ed", email: "ed@example.com", phone: "555-0101", address: "1 Ed St", notes: null, created_at: "2026-03-01" },
+      { id: "c-eddy", user_id: "u1", name: "Eddy", email: "eddy@example.com", phone: "555-0102", address: "1 Eddy St", notes: null, created_at: "2026-01-01" },
+      { id: "c-edd", user_id: "u1", name: "Edd", email: "edd@example.com", phone: "555-0103", address: "1 Edd St", notes: null, created_at: "2026-02-01" },
+    );
+    render(<ContactsPage />);
+
+    const clientList = within(screen.getAllByRole("group", { name: "Client list" })[0]);
+    await waitFor(() =>
+      expect(clientList.getAllByRole("button").map((client) => client.textContent)).toEqual(["Ed", "Edd", "Eddy"]),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Ed dashboard" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Ed's jobs" })).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: "Ed", level: 1 })).toBeInTheDocument();
   });
 
   it("exports the selected client's details and jobs to a workbook", async () => {
