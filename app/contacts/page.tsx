@@ -90,6 +90,13 @@ export default function ContactsPage() {
     void fetchJobs(clientId);
   }, [fetchJobs]);
 
+  const showAllClients = () => {
+    setSelectedClientId(null);
+    setJobs([]);
+    setJobError('');
+    setJobSuccess('');
+  };
+
   const fetchClients = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -231,13 +238,18 @@ export default function ContactsPage() {
                 <ChevronDown className={`size-4 transition-transform ${clientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               {clientsOpen && (
-                <div className="ml-4 mt-1 max-h-64 space-y-1 overflow-y-auto border-l border-white/15 pl-3">
-                  {clients.map((client) => (
-                    <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`block w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-white/15 font-semibold text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
-                      {client.name}
-                    </button>
-                  ))}
-                  {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                <div className="ml-4 mt-1 border-l border-white/15 pl-3" role="group" aria-label="Client navigation">
+                  <div className="max-h-64 space-y-1 overflow-y-auto" role="group" aria-label="Client list">
+                    {clients.map((client) => (
+                      <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`block w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-white/15 font-semibold text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
+                        {client.name}
+                      </button>
+                    ))}
+                    {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                  </div>
+                  <button type="button" onClick={showAllClients} aria-current={!selectedClientId ? 'page' : undefined} className={`mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${selectedClientId ? 'text-[#efad85] hover:bg-white/5' : 'bg-white/10 text-white'}`}>
+                    All clients
+                  </button>
                 </div>
               )}
             </div>
@@ -326,6 +338,7 @@ export default function ContactsPage() {
               <nav className="mb-6 grid gap-2 rounded-2xl border border-[#e5e6dd] bg-white p-3 lg:hidden" aria-label="Clients">
                 {clients.map((client) => <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-[#edf2eb] font-semibold text-[#41644e]' : 'text-[#30463a] hover:bg-[#f7f6f1]'}`}>{client.name}</button>)}
                 {!loading && clients.length === 0 && <p className="px-3 py-2 text-sm text-[#8a948a]">No clients yet</p>}
+                <button type="button" onClick={showAllClients} aria-current={!selectedClientId ? 'page' : undefined} className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${selectedClientId ? 'text-[#bd6845] hover:bg-[#f7f6f1]' : 'bg-[#edf2eb] text-[#41644e]'}`}>All clients</button>
               </nav>
             )}
             {selectedClient ? (

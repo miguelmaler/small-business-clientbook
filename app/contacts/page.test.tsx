@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ContactsPage from "./page";
 
 const mockClients = vi.hoisted(() => [
@@ -50,6 +50,10 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/contacts");
 });
 
+afterEach(() => {
+  cleanup();
+});
+
 describe("client directory layout", () => {
   it("places desktop content in the grid column beside the fixed sidebar", () => {
     render(<ContactsPage />);
@@ -81,8 +85,14 @@ describe("client directory layout", () => {
     expect(screen.getByText("Client dashboard")).toBeInTheDocument();
     expect(window.location.search).toBe("");
 
-    fireEvent.click(screen.getByRole("button", { name: "All clients" }));
+    const sidebarNavigation = within(screen.getAllByRole("group", { name: "Client navigation" })[0]);
+    const allClientsInSidebar = sidebarNavigation.getByRole("button", { name: "All clients" });
+    expect(allClientsInSidebar).not.toHaveAttribute("aria-current", "page");
+    expect(allClientsInSidebar.closest('[aria-label="Client list"]')).toBeNull();
+
+    fireEvent.click(allClientsInSidebar);
+    await waitFor(() => expect(sidebarNavigation.getByRole("button", { name: "All clients" })).toHaveAttribute("aria-current", "page"));
     await waitFor(() => expect(screen.getAllByRole("heading", { name: "Your clients" }).length).toBeGreaterThan(0));
-    expect(screen.queryByRole("heading", { name: "Jane Doe's jobs" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Jane Doe's jobs" })).not.toBeInTheDocument());
   });
 });
