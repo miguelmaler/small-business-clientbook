@@ -534,14 +534,16 @@ export default function DashboardPage() {
                 <ChevronDown className={`size-4 transition-transform ${clientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               {clientsOpen && (
-                <div className="ml-4 mt-1 max-h-64 space-y-1 overflow-y-auto border-l border-white/15 pl-3" role="group" aria-label="Client list">
-                  {clients.map((client) => (
-                    <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} className="block w-full truncate rounded-lg px-3 py-2.5 text-sm text-white/65 transition hover:bg-white/5 hover:text-white">
-                      {client.name}
-                    </Link>
-                  ))}
-                  {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
-                  <Link href="/contacts" className="block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
+                <div className="ml-4 mt-1 border-l border-white/15 pl-3" role="group" aria-label="Client navigation">
+                  <div className="max-h-64 space-y-1 overflow-y-auto" role="group" aria-label="Client list">
+                    {clients.map((client) => (
+                      <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} className="block w-full truncate rounded-lg px-3 py-2.5 text-sm text-white/65 transition hover:bg-white/5 hover:text-white">
+                        {client.name}
+                      </Link>
+                    ))}
+                    {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                  </div>
+                  <Link href="/contacts" className="mt-1 block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
                 </div>
               )}
             </div>

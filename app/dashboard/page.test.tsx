@@ -444,14 +444,17 @@ describe("settings", () => {
 
     await user.click(clientsButton);
     expect(clientsButton).toHaveAttribute("aria-expanded", "true");
-    expect(within(sidebar()).getByRole("link", { name: "Jane Doe" })).toHaveAttribute(
+    const clientList = within(sidebar()).getByRole("group", { name: "Client list" });
+    expect(within(clientList).getByRole("link", { name: "Jane Doe" })).toHaveAttribute(
       "href",
       "/contacts?clientId=c1",
     );
-    expect(within(sidebar()).getByRole("link", { name: "All clients" })).toHaveAttribute(
+    const allClientsLink = within(sidebar()).getByRole("link", { name: "All clients" });
+    expect(allClientsLink).toHaveAttribute(
       "href",
       "/contacts",
     );
+    expect(allClientsLink.closest('[aria-label="Client list"]')).toBeNull();
   });
 
   it("opens the profile from the sidebar and switches between sections", async () => {
