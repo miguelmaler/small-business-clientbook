@@ -175,9 +175,9 @@ describe("client directory layout", () => {
     mockClients.splice(
       0,
       mockClients.length,
-      { id: "c-ed", user_id: "u1", name: "Ed", email: null, phone: null, address: null, notes: null, created_at: "2026-03-01" },
-      { id: "c-eddy", user_id: "u1", name: "Eddy", email: null, phone: null, address: null, notes: null, created_at: "2026-01-01" },
-      { id: "c-edd", user_id: "u1", name: "Edd", email: null, phone: null, address: null, notes: null, created_at: "2026-02-01" },
+      { id: "c-ed", user_id: "u1", name: "Ed", email: "ed@example.com", phone: "555-0101", address: "1 Ed St", notes: null, created_at: "2026-03-01" },
+      { id: "c-eddy", user_id: "u1", name: "Eddy", email: "eddy@example.com", phone: "555-0102", address: "1 Eddy St", notes: null, created_at: "2026-01-01" },
+      { id: "c-edd", user_id: "u1", name: "Edd", email: "edd@example.com", phone: "555-0103", address: "1 Edd St", notes: null, created_at: "2026-02-01" },
     );
     render(<ContactsPage />);
 
