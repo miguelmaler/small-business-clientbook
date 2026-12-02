@@ -157,6 +157,16 @@ export default function ContactsPage() {
     window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
   }, [clients, loading, openClient, requestedClientId]);
 
+  useEffect(() => {
+    if (!selectedClientId || jobsLoading || !window.location.hash.startsWith('#job-')) return;
+    const jobId = decodeURIComponent(window.location.hash.slice('#job-'.length));
+    if (!jobs.some((job) => job.id === jobId)) return;
+
+    window.requestAnimationFrame(() => {
+      document.getElementById(`job-${jobId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [jobs, jobsLoading, selectedClientId]);
+
   const handleAddJob = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedClient) return;
@@ -526,7 +536,7 @@ export default function ContactsPage() {
                     ) : (
                       <div className="mt-6 divide-y divide-[#eef0e9]">
                         {jobs.map((job) => (
-                          <article key={job.id} className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                          <article id={`job-${job.id}`} key={job.id} className="scroll-mt-6 flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="font-semibold text-[#20392e]">{job.title}</h3>
