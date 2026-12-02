@@ -181,9 +181,7 @@ export default function ContactsPage() {
     setJobSubmitting(true);
     setJobError('');
     setJobSuccess('');
-    const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from('jobs').insert([{
-      user_id: user?.id,
       client_id: selectedClient.id,
       title: jobTitle.trim(),
       description: jobDescription.trim(),
@@ -196,7 +194,17 @@ export default function ContactsPage() {
     }]);
     setJobSubmitting(false);
     if (error) {
-      setJobError('We couldn’t add this job. Please try again.');
+      console.error('Error adding client job:', error.code, error.message);
+      const message = error.code === '42501'
+        ? 'Your session does not have permission to add jobs. Sign out and back in, then try again.'
+        : error.code === '23503'
+          ? 'This client could not be matched to your account. Refresh the page and try again.'
+          : error.code === '23514'
+            ? 'Check the job title, amount, and description, then try again.'
+            : error.code === '42703' || error.code === 'PGRST204'
+              ? 'The database is missing a job field required by this form. Please contact the project owner.'
+              : 'We couldn’t add this job. Please try again.';
+      setJobError(message);
       return;
     }
     setJobTitle('');

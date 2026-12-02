@@ -395,9 +395,7 @@ export default function DashboardPage() {
     setNewJobSaving(true);
     setNewJobError('');
     setNewJobSuccess('');
-    const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from('jobs').insert([{
-      user_id: user?.id,
       client_id: newJobClientId,
       title: newJobTitle.trim(),
       description: newJobDescription.trim(),
