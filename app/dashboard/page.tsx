@@ -904,7 +904,6 @@ export default function DashboardPage() {
                               <h3 className="truncate font-semibold text-[#20392e]">
                                 <Link
                                   href={`/contacts?clientId=${encodeURIComponent(job.client_id)}#job-${encodeURIComponent(job.id)}`}
-                                  aria-label={`Open ${job.title} for ${clientName || 'this client'}`}
                                   className="rounded-sm transition hover:text-[#bd6845] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#41644e] focus-visible:ring-offset-2"
                                 >
                                   {jobLabel}
