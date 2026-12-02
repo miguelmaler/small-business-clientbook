@@ -419,6 +419,41 @@ describe("settings", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Good work starts here." })).toBeInTheDocument();
   });
 
+  it("returns to the overview when the dashboard hash changes from a settings section", async () => {
+    window.history.replaceState(null, "", "/dashboard#theme");
+    await renderDashboard();
+    expect(screen.getByRole("heading", { level: 1, name: "Theme" })).toBeInTheDocument();
+
+    window.history.replaceState(null, "", "/dashboard#overview");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1, name: "Good work starts here." })).toBeInTheDocument(),
+    );
+    expect(within(sidebar()).getByRole("button", { name: "Settings" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("keeps the Clients disclosure arrow visible and lists client dashboards", async () => {
+    const user = await renderDashboard();
+    const clientsButton = within(sidebar()).getByRole("button", { name: "Clients" });
+    expect(clientsButton).toHaveAttribute("aria-expanded", "false");
+    expect(clientsButton.querySelector("svg.lucide-chevron-down")).toBeInTheDocument();
+
+    await user.click(clientsButton);
+    expect(clientsButton).toHaveAttribute("aria-expanded", "true");
+    expect(within(sidebar()).getByRole("link", { name: "Jane Doe" })).toHaveAttribute(
+      "href",
+      "/contacts?clientId=c1",
+    );
+    expect(within(sidebar()).getByRole("link", { name: "All clients" })).toHaveAttribute(
+      "href",
+      "/contacts",
+    );
+  });
+
   it("opens the profile from the sidebar and switches between sections", async () => {
     const user = await renderDashboard();
     const settings = within(sidebar()).getByRole("button", { name: "Settings" });

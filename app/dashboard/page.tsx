@@ -87,6 +87,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [section, setSection] = useState<DashboardSection>('overview');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [clientsOpen, setClientsOpen] = useState(false);
   const { theme, chooseTheme } = useCraftDeskTheme();
   const { setLanguage } = useCraftDeskLanguage();
   const [profile, setProfile] = useState({ name: 'Your profile', email: '—', phone: '' });
@@ -141,11 +142,18 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadDashboardData();
-    const requestedSection = window.location.hash.slice(1);
-    if (requestedSection === 'profile' || requestedSection === 'account' || requestedSection === 'theme') {
-      setSection(requestedSection);
-      setSettingsOpen(true);
-    }
+    const syncSectionFromHash = () => {
+      const requestedSection = window.location.hash.slice(1);
+      if (requestedSection === 'profile' || requestedSection === 'account' || requestedSection === 'theme') {
+        setSection(requestedSection);
+        setSettingsOpen(true);
+      } else {
+        setSection('overview');
+        setSettingsOpen(false);
+      }
+    };
+    syncSectionFromHash();
+    window.addEventListener('hashchange', syncSectionFromHash);
     void supabase.auth.getUser().then(({ data }) => {
       const user = data.user;
       if (!user) return;
@@ -180,6 +188,7 @@ export default function DashboardPage() {
         window.localStorage.removeItem('craftdesk-account-preferences');
       }
     }
+    return () => window.removeEventListener('hashchange', syncSectionFromHash);
   }, []);
 
   const updateAccountPreferences = (changes: Partial<AccountPreferences>) => {
@@ -514,13 +523,28 @@ export default function DashboardPage() {
               <Briefcase className="size-4 text-[#efad85]" aria-hidden="true" />
               Dashboard
             </Link>
-            <Link
-              href="/contacts"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
-            >
-              <Users className="size-4" aria-hidden="true" />
-              Clients
-            </Link>
+            <div>
+              <button
+                type="button"
+                aria-expanded={clientsOpen}
+                onClick={() => setClientsOpen((open) => !open)}
+                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${clientsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+              >
+                <span className="flex items-center gap-3"><Users className="size-4" aria-hidden="true" />Clients</span>
+                <ChevronDown className={`size-4 transition-transform ${clientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {clientsOpen && (
+                <div className="ml-4 mt-1 max-h-64 space-y-1 overflow-y-auto border-l border-white/15 pl-3" role="group" aria-label="Client list">
+                  {clients.map((client) => (
+                    <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} className="block w-full truncate rounded-lg px-3 py-2.5 text-sm text-white/65 transition hover:bg-white/5 hover:text-white">
+                      {client.name}
+                    </Link>
+                  ))}
+                  {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                  <Link href="/contacts" className="block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
+                </div>
+              )}
+            </div>
             <div>
               <button
                 type="button"
