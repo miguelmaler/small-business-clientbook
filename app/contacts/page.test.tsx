@@ -17,17 +17,57 @@ const mockClients = vi.hoisted(() => [
   },
 ]);
 
+const mockJobs = vi.hoisted(() => [
+  {
+    id: "j1",
+    client_id: "c1",
+    title: "Kitchen Remodel",
+    description: "Replace cabinets",
+    amount: 4500,
+    status: "pending",
+    billed: false,
+    paid: false,
+    started_at: "2026-11-18",
+    payment_due_at: null,
+    created_at: "2026-11-18T00:00:00Z",
+  },
+]);
+
+const mockDatabase = vi.hoisted(() => ({
+  update: vi.fn(async (...args: unknown[]) => {
+    void args;
+    return { error: null };
+  }),
+}));
+
+const mockExport = vi.hoisted(() => ({
+  appendSheet: vi.fn(),
+  writeFile: vi.fn(),
+}));
+
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     from: (table: string) => {
       const query = {
         select: () => query,
         eq: () => query,
-        order: async () => ({ data: table === "clients" ? mockClients : [], error: null }),
+        order: async () => ({ data: table === "clients" ? mockClients : mockJobs, error: null }),
+        update: (values: Record<string, unknown>) => ({
+          eq: (column: string, id: string) => mockDatabase.update(table, values, column, id),
+        }),
       };
       return query;
     },
   }),
+}));
+
+vi.mock("xlsx", () => ({
+  utils: {
+    book_new: () => ({}),
+    aoa_to_sheet: (rows: unknown[][]) => ({ rows }),
+    book_append_sheet: mockExport.appendSheet,
+  },
+  writeFile: mockExport.writeFile,
 }));
 
 vi.mock("@/components/use-craftdesk-theme", () => ({
@@ -48,6 +88,9 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/contacts");
+  mockDatabase.update.mockClear();
+  mockExport.appendSheet.mockClear();
+  mockExport.writeFile.mockClear();
 });
 
 afterEach(() => {
@@ -83,6 +126,10 @@ describe("client directory layout", () => {
       expect(screen.getByRole("heading", { name: "Jane Doe's jobs" })).toBeInTheDocument(),
     );
     expect(screen.getByText("Client dashboard")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export client data" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit client details" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Kitchen Remodel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as billed" })).toBeInTheDocument();
     expect(window.location.search).toBe("");
 
     const sidebarNavigation = within(screen.getAllByRole("group", { name: "Client navigation" })[0]);
@@ -94,5 +141,64 @@ describe("client directory layout", () => {
     await waitFor(() => expect(sidebarNavigation.getByRole("button", { name: "All clients" })).toHaveAttribute("aria-current", "page"));
     await waitFor(() => expect(screen.getAllByRole("heading", { name: "Your clients" }).length).toBeGreaterThan(0));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Jane Doe's jobs" })).not.toBeInTheDocument());
+  });
+
+  it("exports the selected client's details and jobs to a workbook", async () => {
+    window.history.replaceState(null, "", "/contacts?clientId=c1");
+    render(<ContactsPage />);
+    await screen.findByRole("heading", { name: "Jane Doe's jobs" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Export client data" }));
+
+    await waitFor(() => expect(mockExport.writeFile).toHaveBeenCalledWith(expect.anything(), "jane-doe-data.xlsx"));
+    expect(mockExport.appendSheet).toHaveBeenCalledTimes(2);
+    expect(mockExport.appendSheet.mock.calls.map((call) => call[2])).toEqual(["Client", "Jobs"]);
+  });
+
+  it("saves edits to every client contact field", async () => {
+    window.history.replaceState(null, "", "/contacts?clientId=c1");
+    render(<ContactsPage />);
+    await screen.findByRole("heading", { name: "Jane Doe's jobs" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit client details" }));
+
+    fireEvent.change(screen.getByLabelText("Client name"), { target: { value: "Jane Smith" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jane.smith@example.com" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "555-0199" } });
+    fireEvent.change(screen.getByLabelText("Address"), { target: { value: "2 Main St" } });
+    fireEvent.change(screen.getByLabelText("Notes"), { target: { value: "Preferred email" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save client details" }));
+
+    await screen.findByRole("heading", { name: "Jane Smith's jobs" });
+    expect(mockDatabase.update).toHaveBeenCalledWith("clients", expect.objectContaining({
+      name: "Jane Smith",
+      email: "jane.smith@example.com",
+      phone: "555-0199",
+      address: "2 Main St",
+      notes: "Preferred email",
+    }), "id", "c1");
+  });
+
+  it("saves edits to job details and marks a job as billed", async () => {
+    window.history.replaceState(null, "", "/contacts?clientId=c1");
+    render(<ContactsPage />);
+    await screen.findByRole("heading", { name: "Jane Doe's jobs" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit Kitchen Remodel" }));
+    const jobEditor = screen.getByRole("dialog", { name: "Edit Kitchen Remodel" });
+
+    fireEvent.change(within(jobEditor).getByLabelText("Job title"), { target: { value: "Kitchen Cabinet Install" } });
+    fireEvent.change(within(jobEditor).getByLabelText("Price"), { target: { value: "5200" } });
+    fireEvent.change(within(jobEditor).getByLabelText("Description"), { target: { value: "Install new cabinets" } });
+    fireEvent.click(within(jobEditor).getByRole("button", { name: "Save job details" }));
+
+    await screen.findByRole("heading", { name: "Kitchen Cabinet Install" });
+    expect(mockDatabase.update).toHaveBeenCalledWith("jobs", expect.objectContaining({
+      title: "Kitchen Cabinet Install",
+      amount: 5200,
+      description: "Install new cabinets",
+    }), "id", "j1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark as billed" }));
+    await screen.findByRole("button", { name: "Billed" });
+    expect(mockDatabase.update).toHaveBeenCalledWith("jobs", { billed: true }, "id", "j1");
   });
 });
