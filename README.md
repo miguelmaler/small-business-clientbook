@@ -107,6 +107,12 @@ To apply it to a new Supabase project:
 
 The script is intended to run once on a fresh project. Do not run it again unchanged after the tables, policies, or triggers already exist.
 
+### Free trial and account lockout
+
+New accounts get a 60-day free trial, counted from signup. After it ends, the account becomes read-only: users can still view their clients and jobs, but any write fails with error code `PT402` (HTTP 402) until they make a one-time payment at `/billing`. Locked users are sent there when they sign in, with a link to view their data. Accounts left unpaid for 90 days after the lock are deleted with all their data by a daily `pg_cron` job (`purge-expired-accounts`).
+
+No tables or columns are involved: the trial start is Supabase's `auth.users.created_at`, and payment is saved as `paid_at` in the user's `app_metadata`, which users cannot edit. The rules live in section 7 of `schema.sql` and in `lib/billing.ts`. Payment is simulated for now (no card is charged).
+
 After applying the schema, create a test account through the application and confirm that a matching profile is created.
 
 ## Running the Application

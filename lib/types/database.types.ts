@@ -26,6 +26,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           created_at?: string
@@ -59,13 +60,14 @@ export type Database = {
           description: string
           id: string
           paid: boolean
-          status: string
-          started_at: string | null
           payment_due_at: string | null
+          started_at: string | null
+          status: string
           title: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           billed?: boolean
@@ -74,9 +76,9 @@ export type Database = {
           description?: string
           id?: string
           paid?: boolean
-          status?: string
-          started_at?: string | null
           payment_due_at?: string | null
+          started_at?: string | null
+          status?: string
           title: string
           updated_at?: string
           user_id?: string
@@ -89,9 +91,9 @@ export type Database = {
           description?: string
           id?: string
           paid?: boolean
-          status?: string
-          started_at?: string | null
           payment_due_at?: string | null
+          started_at?: string | null
+          status?: string
           title?: string
           updated_at?: string
           user_id?: string
@@ -114,6 +116,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -135,7 +138,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      complete_simulated_payment: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      purge_expired_accounts: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

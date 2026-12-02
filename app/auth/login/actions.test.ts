@@ -29,6 +29,21 @@ function form(fields: Record<string, string | Blob>) {
 
 const initialState = { error: null };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A successful sign-in by a user who signed up `days` days ago. */
+function signedUpDaysAgo(days: number, appMetadata: Record<string, unknown> = {}) {
+  return {
+    data: {
+      user: {
+        created_at: new Date(Date.now() - days * DAY_MS).toISOString(),
+        app_metadata: appMetadata,
+      },
+    },
+    error: null,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   getAuthenticatorAssuranceLevel.mockResolvedValue({
@@ -65,7 +80,7 @@ describe("signInAction", () => {
   });
 
   it("signs in, refreshes the layout, and redirects to the dashboard", async () => {
-    signInWithPassword.mockResolvedValue({ error: null });
+    signInWithPassword.mockResolvedValue(signedUpDaysAgo(1));
 
     await expect(
       signInAction(initialState, form({ email: "jane@example.com", password: "secret123" })),
@@ -79,8 +94,28 @@ describe("signInAction", () => {
     expect(redirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("sends users who need a second factor to MFA verification", async () => {
-    signInWithPassword.mockResolvedValue({ error: null });
+  it("sends a locked user to billing", async () => {
+    signInWithPassword.mockResolvedValue(signedUpDaysAgo(61));
+
+    await expect(
+      signInAction(initialState, form({ email: "jane@example.com", password: "secret123" })),
+    ).rejects.toEqual(new RedirectError("/billing"));
+
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("sends a paid user to the dashboard after their trial ends", async () => {
+    signInWithPassword.mockResolvedValue(
+      signedUpDaysAgo(61, { paid_at: new Date().toISOString() }),
+    );
+
+    await expect(
+      signInAction(initialState, form({ email: "jane@example.com", password: "secret123" })),
+    ).rejects.toEqual(new RedirectError("/dashboard"));
+  });
+
+  it("sends users who need a second factor to MFA verification, even when locked", async () => {
+    signInWithPassword.mockResolvedValue(signedUpDaysAgo(61));
     getAuthenticatorAssuranceLevel.mockResolvedValue({
       data: { currentLevel: "aal1", nextLevel: "aal2" },
     });
