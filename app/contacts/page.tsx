@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
@@ -37,6 +37,8 @@ interface Job {
 
 export default function ContactsPage() {
   const [clients, setClients] = useState<Client[]>([]);
+  const [requestedClientId] = useState(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('clientId'));
+  const handledRequestedClientId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -67,7 +69,7 @@ export default function ContactsPage() {
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
 
-  const fetchJobs = async (clientId: string) => {
+  const fetchJobs = useCallback(async (clientId: string) => {
     setJobsLoading(true);
     const { data, error } = await supabase.from('jobs').select('*').eq('client_id', clientId).order('created_at', { ascending: false });
     if (error) {
@@ -78,15 +80,15 @@ export default function ContactsPage() {
       setJobError('');
     }
     setJobsLoading(false);
-  };
+  }, []);
 
-  const openClient = (clientId: string) => {
+  const openClient = useCallback((clientId: string) => {
     setSelectedClientId(clientId);
     setMobileClientsOpen(false);
     setJobError('');
     setJobSuccess('');
     void fetchJobs(clientId);
-  };
+  }, [fetchJobs]);
 
   const fetchClients = async () => {
     setLoading(true);
@@ -106,6 +108,17 @@ export default function ContactsPage() {
   useEffect(() => {
     fetchClients();
   }, []);
+
+  useEffect(() => {
+    if (!requestedClientId || loading || handledRequestedClientId.current === requestedClientId) return;
+    if (!clients.some((client) => client.id === requestedClientId)) return;
+    handledRequestedClientId.current = requestedClientId;
+    setClientsOpen(true);
+    openClient(requestedClientId);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.delete('clientId');
+    window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+  }, [clients, loading, openClient, requestedClientId]);
 
   const handleAddJob = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -199,14 +212,14 @@ export default function ContactsPage() {
     <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="fixed inset-y-0 left-0 z-30 hidden h-screen w-[260px] flex-col overflow-y-auto bg-[#20392e] px-7 py-8 text-white lg:flex">
-          <BrandLogo href="/dashboard" light />
+          <BrandLogo href="/dashboard#overview" light />
           <p className="mt-3 text-xs leading-5 text-white/55">
             A little more organized, every day.
           </p>
 
           <nav className="mt-14 space-y-2" aria-label="Main navigation">
             <Link
-              href="/dashboard"
+              href="/dashboard#overview"
               className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white"
             >
               <Briefcase className="size-4" aria-hidden="true" />
@@ -267,7 +280,7 @@ export default function ContactsPage() {
         <div className="min-w-0 lg:col-start-2">
           <header className="flex items-center justify-between border-b border-[#e7e7dd] bg-[#fbfaf6] px-6 py-5 sm:px-10 lg:px-12">
             <div className="lg:hidden">
-              <BrandLogo href="/dashboard" />
+              <BrandLogo href="/dashboard#overview" />
             </div>
             <div className="hidden lg:block">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8a948a]">
@@ -279,12 +292,11 @@ export default function ContactsPage() {
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href="/dashboard"
+                href="/dashboard#overview"
                 className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
               >
-                <Briefcase className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Back to dashboard</span>
                 <ArrowLeft className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Back to dashboard</span>
               </Link>
               <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>

@@ -1,14 +1,32 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import ContactsPage from "./page";
+
+const mockClients = vi.hoisted(() => [
+  {
+    id: "c1",
+    user_id: "u1",
+    name: "Jane Doe",
+    email: "jane@example.com",
+    phone: "555-0100",
+    address: "1 Main St",
+    notes: null,
+    created_at: "2026-01-01T00:00:00Z",
+  },
+]);
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    from: () => ({
-      select: () => ({ order: async () => ({ data: [], error: null }) }),
-    }),
+    from: (table: string) => {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        order: async () => ({ data: table === "clients" ? mockClients : [], error: null }),
+      };
+      return query;
+    },
   }),
 }));
 
@@ -28,6 +46,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
 
+beforeEach(() => {
+  window.history.replaceState(null, "", "/contacts");
+});
+
 describe("client directory layout", () => {
   it("places desktop content in the grid column beside the fixed sidebar", () => {
     render(<ContactsPage />);
@@ -40,7 +62,27 @@ describe("client directory layout", () => {
       .getAllByRole("link", { name: "Back to dashboard" })
       .find((link) => link.querySelector("svg.lucide-arrow-left"));
     if (!backLink) throw new Error("Expected a back-to-dashboard link with a left arrow");
-    expect(backLink).toHaveAttribute("href", "/dashboard");
+    expect(backLink).toHaveAttribute("href", "/dashboard#overview");
     expect(backLink.querySelector("svg.lucide-arrow-left")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "Dashboard" }).some(
+        (link) => link.getAttribute("href") === "/dashboard#overview",
+      ),
+    ).toBe(true);
+  });
+
+  it("opens a requested client dashboard from the sidebar shortcut", async () => {
+    window.history.replaceState(null, "", "/contacts?clientId=c1");
+    render(<ContactsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Jane Doe's jobs" })).toBeInTheDocument(),
+    );
+    expect(screen.getByText("Client dashboard")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "All clients" }));
+    await waitFor(() => expect(screen.getAllByRole("heading", { name: "Your clients" }).length).toBeGreaterThan(0));
+    expect(screen.queryByRole("heading", { name: "Jane Doe's jobs" })).not.toBeInTheDocument();
   });
 });
