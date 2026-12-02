@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
-import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, LockKeyhole, Mail, MapPin, Moon, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, Download, FileText, LockKeyhole, Mail, MapPin, Moon, Pencil, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users, X } from 'lucide-react';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
 const supabase = createClient();
@@ -33,6 +33,25 @@ interface Job {
   started_at: string | null;
   payment_due_at: string | null;
   created_at: string;
+}
+
+interface ClientEditDraft {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  notes: string;
+}
+
+interface JobEditDraft {
+  title: string;
+  description: string;
+  amount: string;
+  status: string;
+  billed: boolean;
+  paid: boolean;
+  started_at: string;
+  payment_due_at: string;
 }
 
 export default function ContactsPage() {
@@ -65,6 +84,17 @@ export default function ContactsPage() {
   const [paymentJob, setPaymentJob] = useState<Job | null>(null);
   const [paymentError, setPaymentError] = useState('');
   const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
+  const [clientEditOpen, setClientEditOpen] = useState(false);
+  const [clientEditDraft, setClientEditDraft] = useState<ClientEditDraft>({ name: '', email: '', phone: '', address: '', notes: '' });
+  const [clientEditError, setClientEditError] = useState('');
+  const [clientSaving, setClientSaving] = useState(false);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [jobEditDraft, setJobEditDraft] = useState<JobEditDraft>({ title: '', description: '', amount: '', status: 'pending', billed: false, paid: false, started_at: '', payment_due_at: '' });
+  const [jobEditError, setJobEditError] = useState('');
+  const [jobSaving, setJobSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportSuccess, setExportSuccess] = useState('');
   const { theme } = useCraftDeskTheme();
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
@@ -175,6 +205,123 @@ export default function ContactsPage() {
       ? { ...item, paid: !job.paid, billed: true, status: !job.paid ? 'done' : 'pending' }
       : item));
     setUpdatingJobId(null);
+  };
+
+  const markBilled = async (job: Job) => {
+    if (job.billed) return;
+    setUpdatingJobId(job.id);
+    setPaymentError('');
+    const { error } = await supabase.from('jobs').update({ billed: true }).eq('id', job.id);
+    if (error) {
+      setPaymentError('We couldn’t update the billing status. Please try again.');
+      setUpdatingJobId(null);
+      return;
+    }
+    setJobs((current) => current.map((item) => item.id === job.id ? { ...item, billed: true } : item));
+    setUpdatingJobId(null);
+  };
+
+  const startClientEdit = () => {
+    if (!selectedClient) return;
+    setClientEditDraft({
+      name: selectedClient.name,
+      email: selectedClient.email || '',
+      phone: selectedClient.phone || '',
+      address: selectedClient.address || '',
+      notes: selectedClient.notes || '',
+    });
+    setClientEditError('');
+    setClientEditOpen(true);
+  };
+
+  const saveClientEdit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedClient) return;
+    const updatedClient = {
+      name: clientEditDraft.name.trim(),
+      email: clientEditDraft.email.trim() || null,
+      phone: clientEditDraft.phone.trim(),
+      address: clientEditDraft.address.trim(),
+      notes: clientEditDraft.notes.trim() || null,
+    };
+    setClientSaving(true);
+    setClientEditError('');
+    const { error } = await supabase.from('clients').update(updatedClient).eq('id', selectedClient.id);
+    setClientSaving(false);
+    if (error) {
+      setClientEditError('We couldn’t save these client details. Please try again.');
+      return;
+    }
+    setClients((current) => current.map((client) => client.id === selectedClient.id ? { ...client, ...updatedClient } : client));
+    setClientEditOpen(false);
+  };
+
+  const startJobEdit = (job: Job) => {
+    setEditingJob(job);
+    setJobEditDraft({
+      title: job.title,
+      description: job.description || '',
+      amount: String(job.amount ?? 0),
+      status: job.status,
+      billed: Boolean(job.billed),
+      paid: Boolean(job.paid),
+      started_at: job.started_at || '',
+      payment_due_at: job.payment_due_at || '',
+    });
+    setJobEditError('');
+  };
+
+  const saveJobEdit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingJob) return;
+    const updatedJob = {
+      title: jobEditDraft.title.trim(),
+      description: jobEditDraft.description.trim(),
+      amount: Number(jobEditDraft.amount) || 0,
+      status: jobEditDraft.status,
+      billed: jobEditDraft.billed || jobEditDraft.paid,
+      paid: jobEditDraft.paid,
+      started_at: jobEditDraft.started_at || null,
+      payment_due_at: jobEditDraft.payment_due_at || null,
+    };
+    setJobSaving(true);
+    setJobEditError('');
+    const { error } = await supabase.from('jobs').update(updatedJob).eq('id', editingJob.id);
+    setJobSaving(false);
+    if (error) {
+      setJobEditError('We couldn’t save these job details. Please try again.');
+      return;
+    }
+    setJobs((current) => current.map((job) => job.id === editingJob.id ? { ...job, ...updatedJob } : job));
+    setEditingJob(null);
+  };
+
+  const exportClientData = async () => {
+    if (!selectedClient) return;
+    setIsExporting(true);
+    setExportError('');
+    setExportSuccess('');
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      const clientSheet = XLSX.utils.aoa_to_sheet([
+        ['Name', 'Email', 'Phone', 'Address', 'Notes'],
+        [selectedClient.name, selectedClient.email || '', selectedClient.phone || '', selectedClient.address || '', selectedClient.notes || ''],
+      ]);
+      const jobsSheet = XLSX.utils.aoa_to_sheet([
+        ['Job title', 'Description', 'Price', 'Status', 'Billed', 'Paid', 'Start date', 'Payment due'],
+        ...jobs.map((job) => [job.title, job.description || '', Number(job.amount || 0), job.status, job.billed ? 'Yes' : 'No', job.paid ? 'Yes' : 'No', job.started_at || '', job.payment_due_at || '']),
+      ]);
+      XLSX.utils.book_append_sheet(workbook, clientSheet, 'Client');
+      XLSX.utils.book_append_sheet(workbook, jobsSheet, 'Jobs');
+      const filename = selectedClient.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+      XLSX.writeFile(workbook, `${filename}-data.xlsx`);
+      setExportSuccess('Client data exported.');
+    } catch {
+      setExportError('We couldn’t export this client’s data. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleAddClient = async (e: React.FormEvent) => {
@@ -344,13 +491,71 @@ export default function ContactsPage() {
             {selectedClient ? (
               <>
                 <button type="button" onClick={() => setSelectedClientId(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#41644e] hover:text-[#20392e]"><ArrowLeft className="size-4" aria-hidden="true" />All clients</button>
-                <div className="mt-5"><p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Client dashboard</p><h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">{selectedClient.name}</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#68766c]">Jobs, payment status, and dates for this client.</p></div>
+                <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Client dashboard</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <h1 className="text-3xl font-semibold tracking-[-0.05em] text-[#20392e] sm:text-4xl">{selectedClient.name}</h1>
+                      <button type="button" onClick={startClientEdit} aria-label="Edit client details" title="Edit client details" className="inline-flex size-9 items-center justify-center rounded-xl border border-[#d9ded6] bg-white text-[#41644e] transition hover:border-[#41644e] hover:bg-[#edf2eb]">
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p className="mt-2 max-w-xl text-sm leading-6 text-[#68766c]">Jobs, payment status, and dates for this client.</p>
+                  </div>
+                  <div className="flex flex-col items-start gap-2 sm:items-end">
+                    <button type="button" onClick={() => void exportClientData()} disabled={jobsLoading || isExporting} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] disabled:cursor-not-allowed disabled:opacity-60">
+                      <Download className="size-4" aria-hidden="true" />
+                      {isExporting ? 'Exporting…' : 'Export client data'}
+                    </button>
+                    {exportError && <p role="alert" className="text-xs text-red-700">{exportError}</p>}
+                    {exportSuccess && <p role="status" className="text-xs text-[#41644e]">{exportSuccess}</p>}
+                  </div>
+                </div>
                 <div className="mt-8 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.8fr)]">
                   <section className="rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6" aria-labelledby="client-jobs-heading">
                     <div className="flex items-start justify-between gap-4"><div><h2 id="client-jobs-heading" className="text-lg font-semibold tracking-tight text-[#20392e]">{selectedClient.name}&apos;s jobs</h2><p className="mt-1 text-sm text-[#8a948a]">Track work and payment dates.</p></div><span className="grid size-10 place-items-center rounded-xl bg-[#f7f6f1] text-[#41644e]"><CalendarDays className="size-5" aria-hidden="true" /></span></div>
                     {paymentError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{paymentError}</p>}
                     {jobError && !jobsLoading && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{jobError}</p>}
-                    {jobsLoading ? <p className="py-12 text-center text-sm text-[#8a948a]">Loading jobs…</p> : jobs.length === 0 ? <div className="mt-6 rounded-xl border border-dashed border-[#d9ded6] bg-[#fbfaf6] px-5 py-10 text-center"><h3 className="text-sm font-semibold text-[#30463a]">No jobs for {selectedClient.name} yet</h3><p className="mt-1 text-sm text-[#8a948a]">Add the first job to start tracking this client’s work.</p></div> : <div className="mt-6 divide-y divide-[#eef0e9]">{jobs.map((job) => <article key={job.id} className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-[#20392e]">{job.title}</h3><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${job.paid ? 'bg-[#edf2eb] text-[#41644e]' : job.status === 'done' ? 'bg-[#f1f0e3] text-[#78763d]' : 'bg-[#fbefe8] text-[#a95737]'}`}>{job.paid ? 'Paid' : job.status === 'done' ? 'Completed' : 'In progress'}</span></div><p className="mt-2 text-sm font-semibold text-[#30463a]">${Number(job.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p><div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#8a948a]"><span>Started: {new Date(job.started_at || job.created_at).toLocaleDateString()}</span><span>Payment due: {job.payment_due_at ? new Date(`${job.payment_due_at}T00:00:00`).toLocaleDateString() : 'Not set'}</span></div></div><button type="button" disabled={updatingJobId !== null} onClick={() => job.paid ? void togglePaid(job) : setPaymentJob(job)} className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:opacity-60 ${job.paid ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943] hover:border-[#9dbba5]' : 'border-[#20392e] bg-[#20392e] text-white hover:bg-[#304b3d]'}`}>{job.paid ? <Check className="size-3.5" aria-hidden="true" /> : <CircleDollarSign className="size-3.5" aria-hidden="true" />}{job.paid ? 'Paid' : 'Mark as paid'}</button></article>)}</div>}
+                    {jobsLoading ? (
+                      <p className="py-12 text-center text-sm text-[#8a948a]">Loading jobs…</p>
+                    ) : jobs.length === 0 ? (
+                      <div className="mt-6 rounded-xl border border-dashed border-[#d9ded6] bg-[#fbfaf6] px-5 py-10 text-center">
+                        <h3 className="text-sm font-semibold text-[#30463a]">No jobs for {selectedClient.name} yet</h3>
+                        <p className="mt-1 text-sm text-[#8a948a]">Add the first job to start tracking this client’s work.</p>
+                      </div>
+                    ) : (
+                      <div className="mt-6 divide-y divide-[#eef0e9]">
+                        {jobs.map((job) => (
+                          <article key={job.id} className="flex flex-col gap-4 py-5 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-semibold text-[#20392e]">{job.title}</h3>
+                                <button type="button" onClick={() => startJobEdit(job)} aria-label={`Edit ${job.title}`} title={`Edit ${job.title}`} className="inline-flex size-7 items-center justify-center rounded-lg border border-[#d9ded6] bg-white text-[#41644e] transition hover:border-[#41644e] hover:bg-[#edf2eb]">
+                                  <Pencil className="size-3.5" aria-hidden="true" />
+                                </button>
+                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${job.paid ? 'bg-[#edf2eb] text-[#41644e]' : job.status === 'done' ? 'bg-[#f1f0e3] text-[#78763d]' : 'bg-[#fbefe8] text-[#a95737]'}`}>{job.paid ? 'Paid' : job.status === 'done' ? 'Completed' : 'In progress'}</span>
+                              </div>
+                              <p className="mt-2 text-sm font-semibold text-[#30463a]">${Number(job.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#8a948a]">
+                                <span>Started: {new Date(job.started_at || job.created_at).toLocaleDateString()}</span>
+                                <span>Payment due: {job.payment_due_at ? new Date(`${job.payment_due_at}T00:00:00`).toLocaleDateString() : 'Not set'}</span>
+                                {job.billed && <span className="font-semibold text-[#41644e]">Billed</span>}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              <button type="button" disabled={updatingJobId !== null} onClick={() => void markBilled(job)} className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${job.billed ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943]' : 'border-[#d9ded6] bg-white text-[#41644e] hover:border-[#41644e]'}`}>
+                                {job.billed ? <Check className="size-3.5" aria-hidden="true" /> : <FileText className="size-3.5" aria-hidden="true" />}
+                                {job.billed ? 'Billed' : 'Mark as billed'}
+                              </button>
+                              <button type="button" disabled={updatingJobId !== null} onClick={() => job.paid ? void togglePaid(job) : setPaymentJob(job)} className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${job.paid ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943] hover:border-[#9dbba5]' : 'border-[#20392e] bg-[#20392e] text-white hover:bg-[#304b3d]'}`}>
+                                {job.paid ? <Check className="size-3.5" aria-hidden="true" /> : <CircleDollarSign className="size-3.5" aria-hidden="true" />}
+                                {job.paid ? 'Paid' : 'Mark as paid'}
+                              </button>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
                   </section>
                   <section id="new-job" className="scroll-mt-6 rounded-2xl border border-[#e5e6dd] bg-white p-5 shadow-[0_8px_30px_rgba(32,57,46,0.04)] sm:p-6"><div className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bd6845]">Quick entry</p><h2 className="mt-2 text-lg font-semibold tracking-tight text-[#20392e]">Add a job</h2><p className="mt-1 text-sm text-[#8a948a]">Add work for {selectedClient.name}.</p></div>
                     <form onSubmit={handleAddJob} className="space-y-4"><div className="grid gap-2"><label htmlFor="client-job-title" className="text-sm font-medium text-[#30463a]">Job title</label><input id="client-job-title" required value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} placeholder="Kitchen remodel" className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
@@ -575,6 +780,61 @@ export default function ContactsPage() {
           </main>
         </div>
       </div>
+      {clientEditOpen && selectedClient && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-[#17251e]/55 p-4 backdrop-blur-[2px]">
+          <form role="dialog" aria-modal="true" aria-labelledby="edit-client-title" onSubmit={saveClientEdit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)]">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bd6845]">Client details</p>
+                <h2 id="edit-client-title" className="mt-2 text-2xl font-semibold tracking-tight text-[#20392e]">Edit {selectedClient.name}</h2>
+                <p className="mt-1 text-sm text-[#8a948a]">Update this client’s contact information and notes.</p>
+              </div>
+              <button type="button" aria-label="Close client editor" onClick={() => setClientEditOpen(false)} className="grid size-9 shrink-0 place-items-center rounded-xl border border-[#d9ded6] text-[#41644e] transition hover:bg-[#f7f6f1]"><X className="size-4" aria-hidden="true" /></button>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2"><label htmlFor="edit-client-name" className="text-sm font-medium text-[#30463a]">Client name</label><input id="edit-client-name" required value={clientEditDraft.name} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, name: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-client-email" className="text-sm font-medium text-[#30463a]">Email</label><input id="edit-client-email" type="email" value={clientEditDraft.email || ''} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, email: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-client-phone" className="text-sm font-medium text-[#30463a]">Phone</label><input id="edit-client-phone" type="tel" value={clientEditDraft.phone || ''} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, phone: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-client-address" className="text-sm font-medium text-[#30463a]">Address</label><input id="edit-client-address" value={clientEditDraft.address || ''} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, address: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2 sm:col-span-2"><label htmlFor="edit-client-notes" className="text-sm font-medium text-[#30463a]">Notes</label><textarea id="edit-client-notes" rows={3} value={clientEditDraft.notes || ''} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, notes: event.target.value }))} className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+            </div>
+            {clientEditError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{clientEditError}</p>}
+            <div className="mt-7 flex justify-end gap-3">
+              <button type="button" onClick={() => setClientEditOpen(false)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
+              <button type="submit" disabled={clientSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{clientSaving ? 'Saving…' : 'Save client details'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {editingJob && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-[#17251e]/55 p-4 backdrop-blur-[2px]">
+          <form role="dialog" aria-modal="true" aria-labelledby="edit-job-title" onSubmit={saveJobEdit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)]">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bd6845]">Job details</p>
+                <h2 id="edit-job-title" className="mt-2 text-2xl font-semibold tracking-tight text-[#20392e]">Edit {editingJob.title}</h2>
+                <p className="mt-1 text-sm text-[#8a948a]">Update the job, schedule, and billing details.</p>
+              </div>
+              <button type="button" aria-label="Close job editor" onClick={() => setEditingJob(null)} className="grid size-9 shrink-0 place-items-center rounded-xl border border-[#d9ded6] text-[#41644e] transition hover:bg-[#f7f6f1]"><X className="size-4" aria-hidden="true" /></button>
+            </div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2"><label htmlFor="edit-job-name" className="text-sm font-medium text-[#30463a]">Job title</label><input id="edit-job-name" required value={jobEditDraft.title} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, title: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-job-amount" className="text-sm font-medium text-[#30463a]">Price</label><input id="edit-job-amount" type="number" min="0" step="0.01" required value={jobEditDraft.amount} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, amount: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-job-status" className="text-sm font-medium text-[#30463a]">Job status</label><select id="edit-job-status" value={jobEditDraft.status} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, status: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15"><option value="pending">In progress</option><option value="done">Completed</option></select></div>
+              <div className="grid gap-2"><label htmlFor="edit-job-started" className="text-sm font-medium text-[#30463a]">Start date</label><input id="edit-job-started" type="date" value={jobEditDraft.started_at} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, started_at: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2"><label htmlFor="edit-job-due" className="text-sm font-medium text-[#30463a]">Payment due</label><input id="edit-job-due" type="date" value={jobEditDraft.payment_due_at} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, payment_due_at: event.target.value }))} className="h-11 w-full rounded-xl border border-[#d9ded6] bg-white px-3 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <div className="grid gap-2 sm:col-span-2"><label htmlFor="edit-job-description" className="text-sm font-medium text-[#30463a]">Description</label><textarea id="edit-job-description" rows={3} value={jobEditDraft.description} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, description: event.target.value }))} className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
+              <label className="flex items-center gap-3 rounded-xl border border-[#e5e6dd] bg-[#fbfaf6] px-4 py-3 text-sm font-medium text-[#30463a]"><input type="checkbox" checked={jobEditDraft.billed} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, billed: event.target.checked }))} className="size-4 accent-[#41644e]" />Billed</label>
+              <label className="flex items-center gap-3 rounded-xl border border-[#e5e6dd] bg-[#fbfaf6] px-4 py-3 text-sm font-medium text-[#30463a]"><input type="checkbox" checked={jobEditDraft.paid} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, paid: event.target.checked }))} className="size-4 accent-[#41644e]" />Paid</label>
+            </div>
+            {jobEditError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{jobEditError}</p>}
+            <div className="mt-7 flex justify-end gap-3">
+              <button type="button" onClick={() => setEditingJob(null)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
+              <button type="submit" disabled={jobSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{jobSaving ? 'Saving…' : 'Save job details'}</button>
+            </div>
+          </form>
+        </div>
+      )}
       {paymentJob && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-[#17251e]/50 p-4 backdrop-blur-[2px]">
           <div role="alertdialog" aria-modal="true" aria-labelledby="client-payment-title" aria-describedby="client-payment-description" className="w-full max-w-md rounded-2xl border border-[#e5e6dd] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.24)]">
