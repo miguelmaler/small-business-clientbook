@@ -62,6 +62,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
+
 const job = (overrides: Record<string, unknown>) => ({
   id: "j1",
   user_id: "u1",
@@ -134,6 +138,11 @@ afterEach(() => {
 });
 
 describe("overview", () => {
+  it("places desktop content in the grid column beside the fixed sidebar", async () => {
+    await renderDashboard();
+    expect(screen.getByRole("main").parentElement).toHaveClass("lg:col-start-2");
+  });
+
   it("shows a loading message until the data arrives", async () => {
     render(<DashboardPage />);
     expect(screen.getByText("Loading your jobs…")).toBeInTheDocument();
