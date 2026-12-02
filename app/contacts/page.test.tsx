@@ -33,4 +33,14 @@ describe("client directory layout", () => {
     render(<ContactsPage />);
     expect(screen.getByRole("main").parentElement).toHaveClass("lg:col-start-2");
   });
+
+  it("provides a clear back arrow to the dashboard", () => {
+    render(<ContactsPage />);
+    const backLink = screen
+      .getAllByRole("link", { name: "Back to dashboard" })
+      .find((link) => link.querySelector("svg.lucide-arrow-left"));
+    if (!backLink) throw new Error("Expected a back-to-dashboard link with a left arrow");
+    expect(backLink).toHaveAttribute("href", "/dashboard");
+    expect(backLink.querySelector("svg.lucide-arrow-left")).toBeInTheDocument();
+  });
 });

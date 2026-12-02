@@ -159,7 +159,27 @@ describe("overview", () => {
     await renderDashboard();
     expect(stat("Total clients")).toBe("2");
     expect(stat("Jobs in progress")).toBe("1");
-    expect(stat("Paid revenue")).toBe("$2,049.99");
+    expect(stat("Total paid revenue")).toBe("$2,049.99");
+  });
+
+  it("switches both dashboard shortcuts to the matching quick-entry form and scrolls to it", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const user = await renderDashboard();
+
+    await user.click(screen.getByRole("button", { name: "Add a client" }));
+    expect(screen.getByRole("heading", { name: "Add a client", level: 2 })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#quick-entry-client");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(screen.getByRole("button", { name: "Add a job" }));
+    expect(screen.getByRole("heading", { name: "Add a job", level: 2 })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#quick-entry-job");
+    await waitFor(() => expect(scrollIntoView.mock.calls.length).toBeGreaterThan(1));
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: "smooth", block: "start" });
   });
 
   it("labels each job by its payment and work status", async () => {
@@ -181,7 +201,7 @@ describe("overview", () => {
     await renderDashboard();
     expect(screen.getByText("No jobs recorded yet")).toBeInTheDocument();
     expect(stat("Jobs in progress")).toBe("0");
-    expect(stat("Paid revenue")).toBe("$0.00");
+    expect(stat("Total paid revenue")).toBe("$0.00");
   });
 
   it("falls back to empty lists when loading fails", async () => {
@@ -193,7 +213,8 @@ describe("overview", () => {
   });
 
   it("lists the user's clients in the new job form", async () => {
-    await renderDashboard();
+    const user = await renderDashboard();
+    await user.click(screen.getByRole("button", { name: "Add a job" }));
     const select = screen.getByLabelText("Client");
     expect(within(select).getByRole("option", { name: "Jane Doe" })).toBeInTheDocument();
     expect(within(select).getByRole("option", { name: "Acme Builders" })).toBeInTheDocument();
@@ -202,6 +223,7 @@ describe("overview", () => {
 
 describe("creating a job", () => {
   async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: "Add a job" }));
     await user.selectOptions(screen.getByLabelText("Client"), "c2");
     await user.type(screen.getByLabelText("Job title"), "Bathroom tile");
     await user.type(screen.getByLabelText("Amount"), "450.25");
@@ -211,7 +233,7 @@ describe("creating a job", () => {
   it("saves the job for the signed-in user, clears the form, and reloads", async () => {
     const user = await renderDashboard();
     await fillForm(user);
-    await user.click(screen.getByRole("button", { name: "Create job" }));
+    await user.click(screen.getByRole("button", { name: "Add job" }));
 
     await waitFor(() =>
       expect(spies.insert).toHaveBeenCalledWith([
@@ -237,25 +259,24 @@ describe("creating a job", () => {
     );
   });
 
-  it("uses the placeholder user id when no one is signed in", async () => {
+  it("does not assign a user id when no one is signed in", async () => {
     db.user = null;
     const user = await renderDashboard();
     await fillForm(user);
-    await user.click(screen.getByRole("button", { name: "Create job" }));
+    await user.click(screen.getByRole("button", { name: "Add job" }));
 
     await waitFor(() => expect(spies.insert).toHaveBeenCalled());
-    expect(spies.insert.mock.calls[0][0][0].user_id).toBe("00000000-0000-0000-0000-000000000000");
+    expect(spies.insert.mock.calls[0][0][0].user_id).toBeUndefined();
   });
 
-  it("alerts the error and keeps the form filled when saving fails", async () => {
-    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  it("shows an inline error and keeps the form filled when saving fails", async () => {
     db.insert = { error: { message: "violates check constraint" } };
     const user = await renderDashboard();
     await fillForm(user);
-    await user.click(screen.getByRole("button", { name: "Create job" }));
+    await user.click(screen.getByRole("button", { name: "Add job" }));
 
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith("Error creating job: violates check constraint"),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We couldn’t add this job. Please check the details and try again.",
     );
     expect(screen.getByLabelText("Job title")).toHaveValue("Bathroom tile");
   });
@@ -283,7 +304,7 @@ describe("marking a job paid", () => {
     expect(
       await screen.findByRole("button", { name: "Mark Kitchen remodel as unpaid" }),
     ).toBeInTheDocument();
-    expect(stat("Paid revenue")).toBe("$3,300.49");
+    expect(stat("Total paid revenue")).toBe("$3,300.49");
     expect(stat("Jobs in progress")).toBe("0");
   });
 
@@ -331,7 +352,7 @@ describe("marking a job paid", () => {
     await waitFor(() =>
       expect(within(jobRow("Fence install")).getByText("In progress")).toBeInTheDocument(),
     );
-    expect(stat("Paid revenue")).toBe("$49.99");
+    expect(stat("Total paid revenue")).toBe("$49.99");
   });
 
   it("shows an error and leaves the job unchanged when saving fails", async () => {

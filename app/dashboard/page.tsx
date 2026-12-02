@@ -866,14 +866,24 @@ export default function DashboardPage() {
                   Keep an eye on the jobs in motion and the people who make your business run.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => openQuickEntry('job')}
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Add a job
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => openQuickEntry('job')}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add a job
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickEntry('client')}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add a client
+                </button>
+              </div>
             </div>
 
             <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Business summary">
