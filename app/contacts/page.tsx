@@ -657,7 +657,16 @@ export default function ContactsPage() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h3 className="truncate font-semibold text-[#20392e]">{client.name}</h3>
+                              <h3 className="truncate font-semibold text-[#20392e]">
+                                <button
+                                  type="button"
+                                  onClick={() => openClient(client.id)}
+                                  aria-label={`Open ${client.name} dashboard`}
+                                  className="rounded-sm text-left transition hover:text-[#bd6845] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#41644e] focus-visible:ring-offset-2"
+                                >
+                                  {client.name}
+                                </button>
+                              </h3>
                               <span className="rounded-full bg-[#f7f6f1] px-2.5 py-1 text-[11px] font-semibold text-[#68766c]">
                                 Client
                               </span>
