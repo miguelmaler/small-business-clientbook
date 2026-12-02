@@ -113,12 +113,6 @@ New accounts get a 60-day free trial, counted from signup. After it ends, the ac
 
 No tables or columns are involved: the trial start is Supabase's `auth.users.created_at`, and payment is saved as `paid_at` in the user's `app_metadata`, which users cannot edit. The rules live in section 7 of `schema.sql` and in `lib/billing.ts`. Payment is simulated for now (no card is charged).
 
-Projects created before this feature need [`supabase/migrations/20261128000000_trial_lockout_billing.sql`](supabase/migrations/20261128000000_trial_lockout_billing.sql) run once in the SQL Editor. Accounts are judged by their real signup date, so existing accounts older than 60 days lock immediately and those older than 150 days are deleted by the first nightly run. Then regenerate the TypeScript types so the new `complete_simulated_payment` function is typed:
-
-```bash
-npx supabase gen types typescript --linked > lib/types/database.types.ts
-```
-
 After applying the schema, create a test account through the application and confirm that a matching profile is created.
 
 ## Running the Application
