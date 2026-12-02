@@ -445,9 +445,17 @@ describe("settings", () => {
     await user.click(clientsButton);
     expect(clientsButton).toHaveAttribute("aria-expanded", "true");
     const clientList = within(sidebar()).getByRole("group", { name: "Client list" });
+    expect(within(clientList).getAllByRole("link").map((client) => client.textContent)).toEqual([
+      "Acme Builders",
+      "Jane Doe",
+    ]);
     expect(within(clientList).getByRole("link", { name: "Jane Doe" })).toHaveAttribute(
       "href",
       "/contacts?clientId=c1",
+    );
+    expect(within(clientList).getByRole("link", { name: "Acme Builders" })).toHaveAttribute(
+      "href",
+      "/contacts?clientId=c2",
     );
     const allClientsLink = within(sidebar()).getByRole("link", { name: "All clients" });
     expect(allClientsLink).toHaveAttribute(
