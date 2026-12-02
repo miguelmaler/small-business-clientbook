@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
+import { getSignInDestination } from '@/lib/billing';
 import { createClient } from '@/lib/supabase/client';
 
 const supabase = createClient();
@@ -17,13 +18,14 @@ export default function MfaChallengePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void supabase.auth.mfa.listFactors().then(({ data, error: factorError }) => {
+    void supabase.auth.mfa.listFactors().then(async ({ data, error: factorError }) => {
       if (factorError) {
         setError(factorError.message || 'We couldn’t load your authenticator. Please sign in again.');
       } else if (data.totp[0]) {
         setFactorId(data.totp[0].id);
       } else {
-        router.replace('/dashboard');
+        const { data: current } = await supabase.auth.getUser();
+        router.replace(getSignInDestination(current.user));
       }
       setLoading(false);
     });
@@ -34,13 +36,13 @@ export default function MfaChallengePage() {
     if (!factorId) return;
     setSubmitting(true);
     setError(null);
-    const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+    const { data: verified, error: verifyError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
     setSubmitting(false);
     if (verifyError) {
       setError('That code wasn’t accepted. Check your authenticator app and try again.');
       return;
     }
-    router.replace('/dashboard');
+    router.replace(getSignInDestination(verified.user));
   };
 
   return (
