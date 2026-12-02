@@ -264,7 +264,7 @@ export default function ContactsPage() {
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <div className="min-w-0 lg:col-start-2">
           <header className="flex items-center justify-between border-b border-[#e7e7dd] bg-[#fbfaf6] px-6 py-5 sm:px-10 lg:px-12">
             <div className="lg:hidden">
               <BrandLogo href="/dashboard" />
