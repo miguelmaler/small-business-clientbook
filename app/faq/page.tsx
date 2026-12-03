@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Briefcase, ChevronDown, CircleHelp, Play, Settings, Users } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
@@ -34,9 +35,43 @@ const questions = [
   },
 ];
 
+const supabase = createClient();
+
+interface FAQClient {
+  id: string;
+  name: string;
+}
+
 export default function FAQPage() {
   const { theme } = useCraftDeskTheme();
+  const [clients, setClients] = useState<FAQClient[]>([]);
+  const [clientsLoading, setClientsLoading] = useState(true);
+  const [clientsOpen, setClientsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadClients = async () => {
+      const { data, error } = await supabase
+        .from('clients')
+        .select('id, name')
+        .order('name', { ascending: true });
+
+      if (cancelled) return;
+      if (!error && data) {
+        setClients([...data].sort((first, second) =>
+          first.name.localeCompare(second.name, undefined, { sensitivity: 'base' }),
+        ));
+      }
+      setClientsLoading(false);
+    };
+
+    void loadClients();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
@@ -49,9 +84,30 @@ export default function FAQPage() {
             <Link href="/dashboard#overview" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white">
               <Briefcase className="size-4" aria-hidden="true" />Dashboard
             </Link>
-            <Link href="/contacts/all" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white">
-              <Users className="size-4" aria-hidden="true" />Clients
-            </Link>
+            <div>
+              <button
+                type="button"
+                aria-expanded={clientsOpen}
+                onClick={() => setClientsOpen((open) => !open)}
+                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${clientsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+              >
+                <span className="flex items-center gap-3"><Users className="size-4" aria-hidden="true" />Clients</span>
+                <ChevronDown className={`size-4 transition-transform ${clientsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {clientsOpen && (
+                <div className="ml-4 mt-1 border-l border-white/15 pl-3" role="group" aria-label="Client navigation">
+                  <div className="max-h-64 space-y-1 overflow-y-auto" role="group" aria-label="Client list">
+                    {clients.map((client) => (
+                      <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} className="block w-full truncate rounded-lg px-3 py-2.5 text-sm text-white/65 transition hover:bg-white/5 hover:text-white">
+                        {client.name}
+                      </Link>
+                    ))}
+                    {!clientsLoading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
+                  </div>
+                  <Link href="/contacts/all" className="mt-1 block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               aria-expanded={settingsOpen}
@@ -97,9 +153,6 @@ export default function FAQPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Link href="/dashboard#profile" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
-                <Settings className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Settings</span>
-              </Link>
               <Link href="/dashboard#overview" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
                 <Briefcase className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Dashboard</span><ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>

@@ -382,6 +382,41 @@ function ContactsPageContent() {
     }
   };
 
+  const exportAllClientData = async () => {
+    setIsExporting(true);
+    setExportError('');
+    setExportSuccess('');
+    try {
+      const clientIds = clients.map((client) => client.id);
+      let allJobs: Job[] = [];
+      if (clientIds.length > 0) {
+        const { data, error } = await supabase.from('jobs').select('*').in('client_id', clientIds);
+        if (error) throw error;
+        allJobs = (data || []) as Job[];
+      }
+
+      const clientNames = new Map(clients.map((client) => [client.id, client.name]));
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      const clientsSheet = XLSX.utils.aoa_to_sheet([
+        ['Name', 'Email', 'Phone', 'Address', 'Notes'],
+        ...clients.map((client) => [client.name, client.email || '', client.phone || '', client.address || '', client.notes || '']),
+      ]);
+      const jobsSheet = XLSX.utils.aoa_to_sheet([
+        ['Client', 'Job title', 'Description', 'Price', 'Status', 'Billed', 'Paid', 'Start date', 'Payment due'],
+        ...allJobs.map((job) => [clientNames.get(job.client_id) || '', job.title, job.description || '', Number(job.amount || 0), job.status, job.billed ? 'Yes' : 'No', job.paid ? 'Yes' : 'No', job.started_at || '', job.payment_due_at || '']),
+      ]);
+      XLSX.utils.book_append_sheet(workbook, clientsSheet, 'Clients');
+      XLSX.utils.book_append_sheet(workbook, jobsSheet, 'Jobs');
+      XLSX.writeFile(workbook, 'all-clients-data.xlsx');
+      setExportSuccess('All client data exported.');
+    } catch {
+      setExportError('We couldn’t export your clients’ data. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -647,13 +682,23 @@ function ContactsPageContent() {
                   Keep every client’s details close, so it’s easier to stay connected and keep work moving.
                 </p>
               </div>
-              <a
-                href="#new-client"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Add a client
-              </a>
+              <div className="flex flex-wrap items-start gap-3 sm:justify-end">
+                <div className="flex flex-col items-start gap-2">
+                  <button type="button" onClick={() => void exportAllClientData()} disabled={loading || isExporting} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] disabled:cursor-not-allowed disabled:opacity-60">
+                    <Download className="size-4" aria-hidden="true" />
+                    {isExporting ? 'Exporting…' : 'Export all client data'}
+                  </button>
+                  {exportError && <p role="alert" className="text-xs text-red-700">{exportError}</p>}
+                  {exportSuccess && <p role="status" className="text-xs text-[#41644e]">{exportSuccess}</p>}
+                </div>
+                <a
+                  href="#new-client"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a95737]"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add a client
+                </a>
+              </div>
             </div>
 
             <section className="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Client summary">
