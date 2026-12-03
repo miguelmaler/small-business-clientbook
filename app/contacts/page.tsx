@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
-import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, Download, FileText, LockKeyhole, Mail, MapPin, Moon, Pencil, Phone, Plus, Settings, StickyNote, Sun, UserRound, Users, X } from 'lucide-react';
+import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, Download, FileText, LockKeyhole, Mail, MapPin, Moon, Pencil, Phone, Plus, Settings, StickyNote, Sun, Trash2, UserRound, Users, X } from 'lucide-react';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
 const supabase = createClient();
@@ -55,6 +55,10 @@ interface JobEditDraft {
   payment_due_at: string;
 }
 
+type DeleteTarget =
+  | { type: 'client'; id: string; name: string }
+  | { type: 'job'; id: string; name: string };
+
 function ContactsPageContent() {
   const [clients, setClients] = useState<Client[]>([]);
   const jobRequestVersion = useRef(0);
@@ -92,6 +96,9 @@ function ContactsPageContent() {
   const [jobEditDraft, setJobEditDraft] = useState<JobEditDraft>({ title: '', description: '', amount: '', status: 'pending', billed: false, paid: false, started_at: '', payment_due_at: '' });
   const [jobEditError, setJobEditError] = useState('');
   const [jobSaving, setJobSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [exportSuccess, setExportSuccess] = useState('');
@@ -319,6 +326,32 @@ function ContactsPageContent() {
     }
     setJobs((current) => current.map((job) => job.id === editingJob.id ? { ...job, ...updatedJob } : job));
     setEditingJob(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteSubmitting(true);
+    setDeleteError('');
+    const { error } = deleteTarget.type === 'client'
+      ? await supabase.rpc('delete_client_with_jobs', { target_client_id: deleteTarget.id })
+      : await supabase.from('jobs').delete().eq('id', deleteTarget.id);
+    setDeleteSubmitting(false);
+    if (error) {
+      setDeleteError(`We couldn’t delete this ${deleteTarget.type}. Please try again.`);
+      return;
+    }
+
+    if (deleteTarget.type === 'client') {
+      setClients((current) => current.filter((client) => client.id !== deleteTarget.id));
+      setSelectedClientId(null);
+      setJobs([]);
+      setClientEditOpen(false);
+      window.history.replaceState(null, '', '/contacts');
+    } else {
+      setJobs((current) => current.filter((job) => job.id !== deleteTarget.id));
+      setEditingJob(null);
+    }
+    setDeleteTarget(null);
   };
 
   const exportClientData = async () => {
@@ -832,9 +865,14 @@ function ContactsPageContent() {
               <div className="grid gap-2 sm:col-span-2"><label htmlFor="edit-client-notes" className="text-sm font-medium text-[#30463a]">Notes</label><textarea id="edit-client-notes" rows={3} value={clientEditDraft.notes || ''} onChange={(event) => setClientEditDraft((draft) => ({ ...draft, notes: event.target.value }))} className="w-full resize-y rounded-xl border border-[#d9ded6] bg-white px-3 py-2.5 text-sm text-[#20392e] outline-none focus:border-[#41644e] focus:ring-2 focus:ring-[#41644e]/15" /></div>
             </div>
             {clientEditError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{clientEditError}</p>}
-            <div className="mt-7 flex justify-end gap-3">
-              <button type="button" onClick={() => setClientEditOpen(false)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
-              <button type="submit" disabled={clientSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{clientSaving ? 'Saving…' : 'Save client details'}</button>
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => { setDeleteError(''); setDeleteTarget({ type: 'client', id: selectedClient.id, name: selectedClient.name }); }} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d9a39b] bg-[#fff7f5] px-5 text-sm font-semibold text-[#a83227] transition hover:border-[#b42318] hover:bg-[#fef0ee]">
+                <Trash2 className="size-4" aria-hidden="true" />Delete client
+              </button>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setClientEditOpen(false)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
+                <button type="submit" disabled={clientSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{clientSaving ? 'Saving…' : 'Save client details'}</button>
+              </div>
             </div>
           </form>
         </div>
@@ -861,9 +899,14 @@ function ContactsPageContent() {
               <label className="flex items-center gap-3 rounded-xl border border-[#e5e6dd] bg-[#fbfaf6] px-4 py-3 text-sm font-medium text-[#30463a]"><input type="checkbox" checked={jobEditDraft.paid} onChange={(event) => setJobEditDraft((draft) => ({ ...draft, paid: event.target.checked }))} className="size-4 accent-[#41644e]" />Paid</label>
             </div>
             {jobEditError && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{jobEditError}</p>}
-            <div className="mt-7 flex justify-end gap-3">
-              <button type="button" onClick={() => setEditingJob(null)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
-              <button type="submit" disabled={jobSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{jobSaving ? 'Saving…' : 'Save job details'}</button>
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => { setDeleteError(''); setDeleteTarget({ type: 'job', id: editingJob.id, name: editingJob.title }); }} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#d9a39b] bg-[#fff7f5] px-5 text-sm font-semibold text-[#a83227] transition hover:border-[#b42318] hover:bg-[#fef0ee]">
+                <Trash2 className="size-4" aria-hidden="true" />Delete job
+              </button>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setEditingJob(null)} className="h-11 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">Cancel</button>
+                <button type="submit" disabled={jobSaving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#20392e] px-5 text-sm font-semibold text-white transition hover:bg-[#304b3d] disabled:cursor-not-allowed disabled:opacity-60">{jobSaving ? 'Saving…' : 'Save job details'}</button>
+              </div>
             </div>
           </form>
         </div>
@@ -878,6 +921,21 @@ function ContactsPageContent() {
             <div className="mt-7 flex justify-between gap-3">
               <button type="button" onClick={() => setPaymentJob(null)} className="h-11 min-w-24 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e]">No</button>
               <button type="button" onClick={() => { const job = paymentJob; setPaymentJob(null); void togglePaid(job); }} className="h-11 min-w-24 rounded-xl bg-[#bd6845] px-5 text-sm font-semibold text-white">Yes</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-[#17251e]/60 p-4 backdrop-blur-[3px]">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-description" className="destructive-dialog w-full max-w-md rounded-2xl border border-[#efd0ca] bg-white p-6 shadow-[0_24px_80px_rgba(17,34,24,0.3)]">
+            <span className="grid size-11 place-items-center rounded-xl bg-[#fff0ed] text-[#b42318]"><Trash2 className="size-5" aria-hidden="true" /></span>
+            <h2 id="delete-confirmation-title" className="mt-5 text-xl font-semibold text-[#20392e]">Delete this {deleteTarget.type}?</h2>
+            <p id="delete-confirmation-description" className="delete-confirmation-warning mt-3 rounded-xl border border-[#efd0ca] bg-[#fff7f5] px-4 py-3 text-sm leading-6 text-[#8f3027]">Deleting this {deleteTarget.type} is permanent and can’t be undone.{deleteTarget.type === 'client' ? ' This also permanently deletes all jobs for this client.' : ''}</p>
+            <p className="delete-confirmation-name mt-3 rounded-xl bg-[#fbfaf6] px-4 py-3 text-sm font-semibold text-[#30463a]">{deleteTarget.name}</p>
+            {deleteError && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{deleteError}</p>}
+            <div className="mt-7 flex justify-between gap-3">
+              <button type="button" disabled={deleteSubmitting} onClick={() => setDeleteTarget(null)} className="h-11 min-w-24 rounded-xl border border-[#d9ded6] px-5 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] disabled:opacity-60">No</button>
+              <button type="button" disabled={deleteSubmitting} onClick={() => void confirmDelete()} className="inline-flex h-11 min-w-24 items-center justify-center gap-2 rounded-xl bg-[#b42318] px-5 text-sm font-semibold text-white transition hover:bg-[#961b13] disabled:cursor-not-allowed disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{deleteSubmitting ? 'Deleting…' : 'Yes, delete'}</button>
             </div>
           </div>
         </div>
