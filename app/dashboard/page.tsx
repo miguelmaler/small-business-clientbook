@@ -15,6 +15,7 @@ import {
   CalendarDays,
   Check,
   CircleDollarSign,
+  CircleHelp,
   ChevronDown,
   Eye,
   Globe2,
@@ -499,13 +500,18 @@ export default function DashboardPage() {
             </div>
           </nav>
 
-          <div className="mt-auto border-t border-white/15 pt-6">
+          <div className="mt-auto">
+            <Link href="/faq" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white">
+              <CircleHelp className="size-4" aria-hidden="true" />FAQ
+            </Link>
+            <div className="mt-4 border-t border-white/15 pt-5">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#efad85]">
               CraftDesk
             </p>
             <p className="mt-2 text-xs leading-5 text-white/55">
               Built for independent contractors and growing crews.
             </p>
+            </div>
           </div>
         </aside>
 
@@ -530,6 +536,9 @@ export default function DashboardPage() {
                 <Users className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Clients</span>
                 <ArrowUpRight className="size-4" aria-hidden="true" />
+              </Link>
+              <Link href="/faq" aria-label="FAQ" className="inline-flex size-10 items-center justify-center rounded-full border border-[#d9ded6] bg-white text-[#41644e] transition hover:border-[#41644e] lg:hidden">
+                <CircleHelp className="size-4" aria-hidden="true" /><span className="sr-only">FAQ</span>
               </Link>
               <button
                 type="button"

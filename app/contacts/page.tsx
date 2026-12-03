@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
-import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, Download, FileText, LockKeyhole, Mail, MapPin, Moon, Pencil, Phone, Plus, Settings, StickyNote, Sun, Trash2, UserRound, Users, X } from 'lucide-react';
+import { ArrowLeft, Briefcase, CalendarDays, Check, ChevronDown, CircleDollarSign, CircleHelp, Download, FileText, LockKeyhole, Mail, MapPin, Moon, Pencil, Phone, Plus, Settings, StickyNote, Sun, Trash2, UserRound, Users, X } from 'lucide-react';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
 
 const supabase = createClient();
@@ -484,13 +484,18 @@ function ContactsPageContent() {
             </div>
           </nav>
 
-          <div className="mt-auto border-t border-white/15 pt-6">
+          <div className="mt-auto">
+            <Link href="/faq" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white">
+              <CircleHelp className="size-4" aria-hidden="true" />FAQ
+            </Link>
+            <div className="mt-4 border-t border-white/15 pt-5">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#efad85]">
               CraftDesk
             </p>
             <p className="mt-2 text-xs leading-5 text-white/55">
               Built for independent contractors and growing crews.
             </p>
+            </div>
           </div>
         </aside>
 
@@ -514,6 +519,9 @@ function ContactsPageContent() {
               >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Back to dashboard</span>
+              </Link>
+              <Link href="/faq" aria-label="FAQ" className="inline-flex size-10 items-center justify-center rounded-full border border-[#d9ded6] bg-white text-[#41644e] transition hover:border-[#41644e] lg:hidden">
+                <CircleHelp className="size-4" aria-hidden="true" /><span className="sr-only">FAQ</span>
               </Link>
               <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] lg:hidden">
                 <Settings className="size-4" aria-hidden="true" /><span>Settings</span>
