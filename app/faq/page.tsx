@@ -97,9 +97,6 @@ export default function FAQPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Link href="/dashboard#profile" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
-                <Settings className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Settings</span>
-              </Link>
               <Link href="/dashboard#overview" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
                 <Briefcase className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Dashboard</span><ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
