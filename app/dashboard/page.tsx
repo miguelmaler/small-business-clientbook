@@ -460,7 +460,7 @@ export default function DashboardPage() {
                     ))}
                     {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
                   </div>
-                  <Link href="/contacts" className="mt-1 block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
+                  <Link href="/contacts/all" className="mt-1 block rounded-lg px-3 py-2.5 text-xs font-semibold text-[#efad85] transition hover:bg-white/5">All clients</Link>
                 </div>
               )}
             </div>
@@ -524,7 +524,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href="/contacts"
+                href="/contacts/all"
                 className="inline-flex items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 py-2 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]"
               >
                 <Users className="size-4" aria-hidden="true" />

@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
@@ -54,10 +55,8 @@ interface JobEditDraft {
   payment_due_at: string;
 }
 
-export default function ContactsPage() {
+function ContactsPageContent() {
   const [clients, setClients] = useState<Client[]>([]);
-  const [requestedClientId, setRequestedClientId] = useState<string | null>(null);
-  const handledRequestedClientId = useRef<string | null>(null);
   const jobRequestVersion = useRef(0);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
@@ -97,6 +96,7 @@ export default function ContactsPage() {
   const [exportError, setExportError] = useState('');
   const [exportSuccess, setExportSuccess] = useState('');
   const { theme } = useCraftDeskTheme();
+  const requestedClientId = useSearchParams().get('clientId');
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
 
@@ -124,15 +124,6 @@ export default function ContactsPage() {
     void fetchJobs(clientId);
   }, [fetchJobs]);
 
-  const showAllClients = () => {
-    jobRequestVersion.current += 1;
-    setSelectedClientId(null);
-    setJobs([]);
-    setJobsLoading(false);
-    setJobError('');
-    setJobSuccess('');
-  };
-
   const fetchClients = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -150,20 +141,26 @@ export default function ContactsPage() {
 
   useEffect(() => {
     fetchClients();
-    setRequestedClientId(new URLSearchParams(window.location.search).get('clientId'));
   }, []);
 
   useEffect(() => {
-    if (!requestedClientId || loading || handledRequestedClientId.current === requestedClientId) return;
-    if (!clients.some((client) => client.id === requestedClientId)) return;
-    handledRequestedClientId.current = requestedClientId;
-    setClientsOpen(true);
-    openClient(requestedClientId);
-    const nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.delete('clientId');
-    window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
-    setRequestedClientId(null);
-  }, [clients, loading, openClient, requestedClientId]);
+    if (loading) return;
+    if (requestedClientId && clients.some((client) => client.id === requestedClientId)) {
+      if (selectedClientId !== requestedClientId) {
+        setClientsOpen(true);
+        openClient(requestedClientId);
+      }
+      return;
+    }
+    if (selectedClientId) {
+      jobRequestVersion.current += 1;
+      setSelectedClientId(null);
+      setJobs([]);
+      setJobsLoading(false);
+      setJobError('');
+      setJobSuccess('');
+    }
+  }, [clients, loading, openClient, requestedClientId, selectedClientId]);
 
   useEffect(() => {
     if (!selectedClientId || jobsLoading || !window.location.hash.startsWith('#job-')) return;
@@ -416,15 +413,15 @@ export default function ContactsPage() {
                 <div className="ml-4 mt-1 border-l border-white/15 pl-3" role="group" aria-label="Client navigation">
                   <div className="max-h-64 space-y-1 overflow-y-auto" role="group" aria-label="Client list">
                     {clients.map((client) => (
-                      <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`block w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-white/15 font-semibold text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
+                      <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`block w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-white/15 font-semibold text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
                         {client.name}
-                      </button>
+                      </Link>
                     ))}
                     {!loading && clients.length === 0 && <p className="px-3 py-2 text-xs text-white/45">No clients yet</p>}
                   </div>
-                  <button type="button" onClick={showAllClients} aria-current={!selectedClientId ? 'page' : undefined} className={`mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${selectedClientId ? 'text-[#efad85] hover:bg-white/5' : 'bg-white/10 text-white'}`}>
+                  <Link href="/contacts/all" aria-current={!selectedClientId ? 'page' : undefined} className={`mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${selectedClientId ? 'text-[#efad85] hover:bg-white/5' : 'bg-white/10 text-white'}`}>
                     All clients
-                  </button>
+                  </Link>
                 </div>
               )}
             </div>
@@ -511,14 +508,14 @@ export default function ContactsPage() {
             )}
             {mobileClientsOpen && (
               <nav className="mb-6 grid gap-2 rounded-2xl border border-[#e5e6dd] bg-white p-3 lg:hidden" aria-label="Clients">
-                {clients.map((client) => <button key={client.id} type="button" onClick={() => openClient(client.id)} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-[#edf2eb] font-semibold text-[#41644e]' : 'text-[#30463a] hover:bg-[#f7f6f1]'}`}>{client.name}</button>)}
+                {clients.map((client) => <Link key={client.id} href={`/contacts?clientId=${encodeURIComponent(client.id)}`} aria-current={selectedClientId === client.id ? 'page' : undefined} className={`truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${selectedClientId === client.id ? 'bg-[#edf2eb] font-semibold text-[#41644e]' : 'text-[#30463a] hover:bg-[#f7f6f1]'}`}>{client.name}</Link>)}
                 {!loading && clients.length === 0 && <p className="px-3 py-2 text-sm text-[#8a948a]">No clients yet</p>}
-                <button type="button" onClick={showAllClients} aria-current={!selectedClientId ? 'page' : undefined} className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${selectedClientId ? 'text-[#bd6845] hover:bg-[#f7f6f1]' : 'bg-[#edf2eb] text-[#41644e]'}`}>All clients</button>
+                <Link href="/contacts/all" aria-current={!selectedClientId ? 'page' : undefined} className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${selectedClientId ? 'text-[#bd6845] hover:bg-[#f7f6f1]' : 'bg-[#edf2eb] text-[#41644e]'}`}>All clients</Link>
               </nav>
             )}
             {selectedClient ? (
               <>
-                <button type="button" onClick={() => setSelectedClientId(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#41644e] hover:text-[#20392e]"><ArrowLeft className="size-4" aria-hidden="true" />All clients</button>
+                <Link href="/contacts/all" className="inline-flex items-center gap-2 text-sm font-semibold text-[#41644e] hover:text-[#20392e]"><ArrowLeft className="size-4" aria-hidden="true" />All clients</Link>
                 <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bd6845]">Client dashboard</p>
@@ -686,14 +683,13 @@ export default function ContactsPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h3 className="truncate font-semibold text-[#20392e]">
-                                <button
-                                  type="button"
-                                  onClick={() => openClient(client.id)}
+                                <Link
+                                  href={`/contacts?clientId=${encodeURIComponent(client.id)}`}
                                   aria-label={`Open ${client.name} dashboard`}
                                   className="rounded-sm text-left transition hover:text-[#bd6845] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#41644e] focus-visible:ring-offset-2"
                                 >
                                   {client.name}
-                                </button>
+                                </Link>
                               </h3>
                               <span className="rounded-full bg-[#f7f6f1] px-2.5 py-1 text-[11px] font-semibold text-[#68766c]">
                                 Client
@@ -887,5 +883,13 @@ export default function ContactsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ContactsPage() {
+  return (
+    <Suspense fallback={<main className="mx-auto w-full max-w-7xl px-5 py-10 text-sm text-[#68766c]">Loading clients…</main>}>
+      <ContactsPageContent />
+    </Suspense>
   );
 }
