@@ -142,6 +142,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      delete_client_with_jobs: {
+        Args: { target_client_id: string }
+        Returns: undefined
+      }
       purge_expired_accounts: {
         Args: Record<PropertyKey, never>
         Returns: number

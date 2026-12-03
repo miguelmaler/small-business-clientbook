@@ -217,6 +217,35 @@ revoke all on public.profiles, public.clients, public.jobs from anon, authentica
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.clients, public.jobs to authenticated;
 
+-- Delete one client and all of their jobs atomically while honoring RLS.
+create or replace function public.delete_client_with_jobs(target_client_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  caller_id uuid := auth.uid();
+begin
+  if caller_id is null then
+    raise exception using errcode = '42501', message = 'Authentication required.';
+  end if;
+
+  delete from public.jobs
+  where client_id = target_client_id and user_id = caller_id;
+
+  delete from public.clients
+  where id = target_client_id and user_id = caller_id;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'Client not found or access denied.';
+  end if;
+end;
+$$;
+
+revoke all on function public.delete_client_with_jobs(uuid) from public, anon;
+grant execute on function public.delete_client_with_jobs(uuid) to authenticated;
+
 -- service_role is for trusted server-side code only (never ship its key to the
 -- browser). It bypasses RLS but not grants.
 grant select, insert, update, delete

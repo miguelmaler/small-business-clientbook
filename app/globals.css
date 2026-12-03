@@ -118,6 +118,22 @@
   opacity: 1 !important;
 }
 
+.theme-dark .destructive-dialog {
+  border-color: #69423d !important;
+  background-color: #1b2923 !important;
+}
+
+.theme-dark .delete-confirmation-warning {
+  border-color: #69423d !important;
+  background-color: #342522 !important;
+  color: #f0c4b8 !important;
+}
+
+.theme-dark .delete-confirmation-name {
+  background-color: #26382d !important;
+  color: #f1f4ee !important;
+}
+
 .theme-dark [class~="border-[#e5e6dd]"],
 .theme-dark [class~="border-[#d9ded6]"],
 .theme-dark [class~="border-[#e7e7dd]"],
