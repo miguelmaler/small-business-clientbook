@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Briefcase, ChevronDown, CircleHelp, Play, Users } from 'lucide-react';
+import { ArrowUpRight, Briefcase, ChevronDown, CircleHelp, Play, Settings, Users } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { ProfileMenu } from '@/components/profile-menu';
 import { useCraftDeskTheme } from '@/components/use-craftdesk-theme';
@@ -35,6 +36,7 @@ const questions = [
 
 export default function FAQPage() {
   const { theme } = useCraftDeskTheme();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className={`dashboard-shell min-h-screen bg-[#f7f6f1] text-[#20392e] ${theme === 'dark' ? 'theme-dark' : ''}`}>
@@ -50,6 +52,28 @@ export default function FAQPage() {
             <Link href="/contacts/all" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/70 transition hover:bg-white/10 hover:text-white">
               <Users className="size-4" aria-hidden="true" />Clients
             </Link>
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((open) => !open)}
+              className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition ${settingsOpen ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
+            >
+              <span className="flex items-center gap-3"><Settings className="size-4" aria-hidden="true" />Settings</span>
+              <ChevronDown className={`size-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {settingsOpen && (
+              <div className="ml-4 space-y-1 border-l border-white/15 pl-3">
+                {[
+                  { label: 'Profile', href: '/dashboard#profile' },
+                  { label: 'Account settings', href: '/dashboard#account' },
+                  { label: 'Theme', href: '/dashboard#theme' },
+                ].map(({ label, href }) => (
+                  <Link key={label} href={href} className="block rounded-lg px-3 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white">
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            )}
           </nav>
 
           <div className="mt-auto">
@@ -73,6 +97,9 @@ export default function FAQPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Link href="/dashboard#profile" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
+                <Settings className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Settings</span>
+              </Link>
               <Link href="/dashboard#overview" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e]">
                 <Briefcase className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Dashboard</span><ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
