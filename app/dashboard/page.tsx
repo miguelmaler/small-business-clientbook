@@ -17,6 +17,7 @@ import {
   CircleDollarSign,
   CircleHelp,
   ChevronDown,
+  Download,
   Eye,
   Globe2,
   LockKeyhole,
@@ -100,6 +101,9 @@ export default function DashboardPage() {
   const noProfileButtonRef = useRef<HTMLButtonElement>(null);
   const [accountSettingsTab, setAccountSettingsTab] = useState<AccountSettingsTab>('email');
   const [accountPreferences, setAccountPreferences] = useState<AccountPreferences>(defaultAccountPreferences);
+  const [workspaceExporting, setWorkspaceExporting] = useState(false);
+  const [workspaceExportError, setWorkspaceExportError] = useState('');
+  const [workspaceExportSuccess, setWorkspaceExportSuccess] = useState('');
   const [verifiedTotpFactor, setVerifiedTotpFactor] = useState<{ id: string; friendlyName: string | null } | null>(null);
   const [mfaEnrollment, setMfaEnrollment] = useState<{ id: string; qrCode: string; secret: string } | null>(null);
   const [mfaCode, setMfaCode] = useState('');
@@ -195,6 +199,41 @@ export default function DashboardPage() {
       window.localStorage.setItem('craftdesk-account-preferences', JSON.stringify(next));
       return next;
     });
+  };
+
+  const exportWorkspaceData = async () => {
+    setWorkspaceExporting(true);
+    setWorkspaceExportError('');
+    setWorkspaceExportSuccess('');
+    try {
+      const [clientsResult, jobsResult] = await Promise.all([
+        supabase.from('clients').select('*').order('name', { ascending: true }),
+        supabase.from('jobs').select('*').order('created_at', { ascending: false }),
+      ]);
+      if (clientsResult.error || jobsResult.error) throw clientsResult.error || jobsResult.error;
+
+      const allClients = clientsResult.data || [];
+      const allJobs = jobsResult.data || [];
+      const clientNames = new Map(allClients.map((client) => [client.id, client.name]));
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      const clientsSheet = XLSX.utils.aoa_to_sheet([
+        ['Name', 'Email', 'Phone', 'Address', 'Notes'],
+        ...allClients.map((client) => [client.name, client.email || '', client.phone || '', client.address || '', client.notes || '']),
+      ]);
+      const jobsSheet = XLSX.utils.aoa_to_sheet([
+        ['Client', 'Job title', 'Description', 'Price', 'Status', 'Billed', 'Paid', 'Start date', 'Payment due'],
+        ...allJobs.map((job) => [clientNames.get(job.client_id) || '', job.title, job.description || '', Number(job.amount || 0), job.status, job.billed ? 'Yes' : 'No', job.paid ? 'Yes' : 'No', job.started_at || '', job.payment_due_at || '']),
+      ]);
+      XLSX.utils.book_append_sheet(workbook, clientsSheet, 'Clients');
+      XLSX.utils.book_append_sheet(workbook, jobsSheet, 'Jobs');
+      XLSX.writeFile(workbook, 'craftdesk-workspace-data.xlsx');
+      setWorkspaceExportSuccess('Your workspace data has been exported.');
+    } catch {
+      setWorkspaceExportError('We couldn’t export your workspace data. Please try again.');
+    } finally {
+      setWorkspaceExporting(false);
+    }
   };
 
   const startProfileEdit = () => {
@@ -759,7 +798,21 @@ export default function DashboardPage() {
                           <option value="ja">日本語</option>
                         </select>
                       </div>
-                      <div className="delete-account-panel mt-3 rounded-xl border border-[#e5e6dd] bg-[#fbefe8] p-5"><h3 className="delete-account-title font-semibold text-[#bd6845]">Delete your account</h3><p className="delete-account-description mt-1 text-sm leading-6 text-[#68766c]">Account removal is handled by your CraftDesk project administrator. Contact them to discuss account closure and your stored workspace information.</p><button type="button" disabled className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">Delete account</button></div>
+                      <div className="delete-account-panel mt-3 flex flex-col gap-5 rounded-xl border border-[#e5e6dd] bg-[#fbefe8] p-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="delete-account-title font-semibold text-[#bd6845]">Delete your account</h3>
+                          <p className="delete-account-description mt-1 text-sm leading-6 text-[#68766c]">For client privacy, deleting your account permanently removes your workspace data—including client and job records—from our servers. Export a copy before requesting account removal; deleted data can’t be recovered.</p>
+                          <button type="button" disabled className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">Delete account</button>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                          <button type="button" onClick={() => void exportWorkspaceData()} disabled={workspaceExporting} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] disabled:cursor-not-allowed disabled:opacity-60">
+                            <Download className="size-4" aria-hidden="true" />
+                            {workspaceExporting ? 'Exporting…' : 'Export all data'}
+                          </button>
+                          {workspaceExportError && <p role="alert" className="max-w-xs text-xs text-red-700 sm:text-right">{workspaceExportError}</p>}
+                          {workspaceExportSuccess && <p role="status" className="max-w-xs text-xs text-[#41644e] sm:text-right">{workspaceExportSuccess}</p>}
+                        </div>
+                      </div>
                     </div>
                   )}
 
