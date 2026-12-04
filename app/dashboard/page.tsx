@@ -211,12 +211,18 @@ export default function DashboardPage() {
         supabase.from('jobs').select('*').order('created_at', { ascending: false }),
       ]);
       if (clientsResult.error || jobsResult.error) throw clientsResult.error || jobsResult.error;
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw userError || new Error('No signed-in account');
 
       const allClients = clientsResult.data || [];
       const allJobs = jobsResult.data || [];
       const clientNames = new Map(allClients.map((client) => [client.id, client.name]));
       const XLSX = await import('xlsx');
       const workbook = XLSX.utils.book_new();
+      const accountSheet = XLSX.utils.aoa_to_sheet([
+        ['Name', 'Email address', 'Phone number', 'Account type'],
+        [user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || '', user.email || '', user.user_metadata?.phone || '', 'Contractor'],
+      ]);
       const clientsSheet = XLSX.utils.aoa_to_sheet([
         ['Name', 'Email', 'Phone', 'Address', 'Notes'],
         ...allClients.map((client) => [client.name, client.email || '', client.phone || '', client.address || '', client.notes || '']),
@@ -225,6 +231,7 @@ export default function DashboardPage() {
         ['Client', 'Job title', 'Description', 'Price', 'Status', 'Billed', 'Paid', 'Start date', 'Payment due'],
         ...allJobs.map((job) => [clientNames.get(job.client_id) || '', job.title, job.description || '', Number(job.amount || 0), job.status, job.billed ? 'Yes' : 'No', job.paid ? 'Yes' : 'No', job.started_at || '', job.payment_due_at || '']),
       ]);
+      XLSX.utils.book_append_sheet(workbook, accountSheet, 'Account');
       XLSX.utils.book_append_sheet(workbook, clientsSheet, 'Clients');
       XLSX.utils.book_append_sheet(workbook, jobsSheet, 'Jobs');
       XLSX.writeFile(workbook, 'craftdesk-workspace-data.xlsx');
