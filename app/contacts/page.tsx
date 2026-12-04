@@ -238,16 +238,17 @@ function ContactsPageContent() {
   };
 
   const markBilled = async (job: Job) => {
-    if (job.billed) return;
+    if (job.paid) return;
+    const billed = !job.billed;
     setUpdatingJobId(job.id);
     setPaymentError('');
-    const { error } = await supabase.from('jobs').update({ billed: true }).eq('id', job.id);
+    const { error } = await supabase.from('jobs').update({ billed }).eq('id', job.id);
     if (error) {
       setPaymentError('We couldn’t update the billing status. Please try again.');
       setUpdatingJobId(null);
       return;
     }
-    setJobs((current) => current.map((item) => item.id === job.id ? { ...item, billed: true } : item));
+    setJobs((current) => current.map((item) => item.id === job.id ? { ...item, billed } : item));
     setUpdatingJobId(null);
   };
 
@@ -644,7 +645,7 @@ function ContactsPageContent() {
                               </div>
                             </div>
                             <div className="flex shrink-0 flex-wrap items-center gap-2">
-                              <button type="button" disabled={updatingJobId !== null} onClick={() => void markBilled(job)} className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${job.billed ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943]' : 'border-[#d9ded6] bg-white text-[#41644e] hover:border-[#41644e]'}`}>
+                              <button type="button" disabled={updatingJobId !== null || job.paid} onClick={() => void markBilled(job)} title={job.paid ? 'Paid jobs stay billed' : undefined} className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${job.billed ? 'border-[#cbdccf] bg-[#edf5ed] text-[#2f6943]' : 'border-[#d9ded6] bg-white text-[#41644e] hover:border-[#41644e]'}`}>
                                 {job.billed ? <Check className="size-3.5" aria-hidden="true" /> : <FileText className="size-3.5" aria-hidden="true" />}
                                 {job.billed ? 'Billed' : 'Mark as billed'}
                               </button>
