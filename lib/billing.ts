@@ -7,7 +7,7 @@
 
 import type { User } from "@supabase/supabase-js";
 
-export const TRIAL_DAYS = 60;
+export const TRIAL_DAYS = 90;
 export const DELETE_AFTER_LOCK_DAYS = 90;
 
 /** SQLSTATE the database raises when a locked account tries to write. */
@@ -44,7 +44,7 @@ export function getAccountAccess(
 
   const trialEndsAt = addDays(new Date(user.created_at), TRIAL_DAYS);
 
-  // Matches the database check `created_at + interval '60 days' > now()`.
+  // Matches the database check `created_at + interval '90 days' > now()`.
   if (trialEndsAt.getTime() > now.getTime()) {
     return { status: "trialing", trialEndsAt, daysLeft: daysUntil(trialEndsAt, now) };
   }
