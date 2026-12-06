@@ -95,7 +95,7 @@ describe("signInAction", () => {
   });
 
   it("sends a locked user to billing", async () => {
-    signInWithPassword.mockResolvedValue(signedUpDaysAgo(61));
+    signInWithPassword.mockResolvedValue(signedUpDaysAgo(91));
 
     await expect(
       signInAction(initialState, form({ email: "jane@example.com", password: "secret123" })),
@@ -106,7 +106,7 @@ describe("signInAction", () => {
 
   it("sends a paid user to the dashboard after their trial ends", async () => {
     signInWithPassword.mockResolvedValue(
-      signedUpDaysAgo(61, { paid_at: new Date().toISOString() }),
+      signedUpDaysAgo(91, { paid_at: new Date().toISOString() }),
     );
 
     await expect(
@@ -115,7 +115,7 @@ describe("signInAction", () => {
   });
 
   it("sends users who need a second factor to MFA verification, even when locked", async () => {
-    signInWithPassword.mockResolvedValue(signedUpDaysAgo(61));
+    signInWithPassword.mockResolvedValue(signedUpDaysAgo(91));
     getAuthenticatorAssuranceLevel.mockResolvedValue({
       data: { currentLevel: "aal1", nextLevel: "aal2" },
     });

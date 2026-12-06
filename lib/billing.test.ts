@@ -23,8 +23,8 @@ describe("getAccountAccess", () => {
     ).toEqual({ status: "paid", paidAt: new Date("2026-02-01T00:00:00.000Z") });
   });
 
-  it("ends the trial 60 days after signup", () => {
-    expect(getAccountAccess(user("2026-10-09T12:00:00.000Z"), now)).toEqual({
+  it("ends the trial 90 days after signup", () => {
+    expect(getAccountAccess(user("2026-09-09T12:00:00.000Z"), now)).toEqual({
       status: "trialing",
       trialEndsAt: new Date("2026-12-08T12:00:00.000Z"),
       daysLeft: 10,
@@ -32,19 +32,19 @@ describe("getAccountAccess", () => {
   });
 
   it("rounds a partial day left in the trial up", () => {
-    const access = getAccountAccess(user("2026-09-29T13:00:00.000Z"), now);
+    const access = getAccountAccess(user("2026-08-30T13:00:00.000Z"), now);
 
     expect(access).toMatchObject({ status: "trialing", daysLeft: 1 });
   });
 
   it("locks the account at the exact moment the trial ends", () => {
-    const access = getAccountAccess(user("2026-09-29T12:00:00.000Z"), now);
+    const access = getAccountAccess(user("2026-08-30T12:00:00.000Z"), now);
 
     expect(access).toMatchObject({ status: "locked", daysUntilDeletion: DELETE_AFTER_LOCK_DAYS });
   });
 
   it("schedules deletion 90 days after the lock", () => {
-    expect(getAccountAccess(user("2026-09-19T12:00:00.000Z"), now)).toEqual({
+    expect(getAccountAccess(user("2026-08-20T12:00:00.000Z"), now)).toEqual({
       status: "locked",
       lockedAt: new Date("2026-11-18T12:00:00.000Z"),
       deletionAt: new Date("2027-02-16T12:00:00.000Z"),
@@ -79,7 +79,7 @@ describe("getAccountAccess", () => {
 
 describe("getSignInDestination", () => {
   it("sends a locked account to billing", () => {
-    expect(getSignInDestination(user("2026-09-29T12:00:00.000Z"), now)).toBe("/billing");
+    expect(getSignInDestination(user("2026-08-30T12:00:00.000Z"), now)).toBe("/billing");
   });
 
   it.each([

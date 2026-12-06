@@ -256,10 +256,10 @@ grant select, insert, update, delete
 -- recorded as auth.users.raw_app_meta_data.paid_at (app_metadata, which only
 -- trusted server-side code can write).
 --
---   signup ──60 days──▶ locked (read-only) ──90 days──▶ deleted by pg_cron
+--   signup ──90 days──▶ locked (read-only) ──90 days──▶ deleted by pg_cron
 --
 -- Paying (one time) before deletion unlocks the account for good.
--- Keep the 60/90 day numbers in sync with lib/billing.ts.
+-- Keep the 90/90 day numbers in sync with lib/billing.ts.
 
 -- 7.1 Read-only lock -------------------------------------------------------------
 -- A locked user can still SELECT their clients and jobs (so they can export
@@ -292,7 +292,7 @@ begin
     where u.id = caller
       and (
         coalesce(u.raw_app_meta_data, '{}'::jsonb) ? 'paid_at'
-        or u.created_at + interval '60 days' > now()
+        or u.created_at + interval '90 days' > now()
       )
   ) then
     raise exception using
@@ -364,7 +364,7 @@ grant execute on function public.complete_simulated_payment() to authenticated;
 
 -- 7.3 Deleting abandoned accounts -----------------------------------------------------
 -- Deletes every unpaid account whose trial ended 90 or more days ago
--- (60 + 90 = 150 days after signup), with all of its data. Returns how many
+-- (90 + 90 = 180 days after signup), with all of its data. Returns how many
 -- accounts were removed.
 --
 -- Jobs and clients are deleted explicitly, in that order, before the auth user.
@@ -384,7 +384,7 @@ begin
   into expired
   from auth.users u
   where not (coalesce(u.raw_app_meta_data, '{}'::jsonb) ? 'paid_at')
-    and u.created_at + interval '60 days' + interval '90 days' <= now();
+    and u.created_at + interval '90 days' + interval '90 days' <= now();
 
   delete from public.jobs    where user_id = any (expired);
   delete from public.clients where user_id = any (expired);
