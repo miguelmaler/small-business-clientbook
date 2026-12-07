@@ -858,9 +858,9 @@ export default function DashboardPage() {
                         <div className="min-w-0 flex-1">
                           <h3 className="delete-account-title font-semibold text-[#bd6845]">Delete your account</h3>
                           <p className="delete-account-description mt-1 text-sm leading-6 text-[#68766c]">For client privacy, deleting your account permanently removes your workspace data—including client and job records—from our servers. Export a copy before requesting account removal; deleted data can’t be recovered.</p>
-                          <button type="button" onClick={() => void deleteAccount()} disabled={accountDeleting} className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">{accountDeleting ? "Deleting Account..." : "Delete Account"}</button>
+                          <button type="button" onClick={() => void deleteAccount()} disabled={accountDeleting} className="delete-account-button mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white">{accountDeleting ? "Deleting Account..." : "Delete Account"}</button>
                           {accountDeleteError && (
-                            <p role="alert" className="mt-2 text-sm text-red-700">
+                            <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800">
                               {accountDeleteError}
                             </p>
                           )}
