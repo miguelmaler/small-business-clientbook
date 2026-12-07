@@ -31,6 +31,8 @@ import {
   Users,
   UserRound,
 } from 'lucide-react';
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { boolean } from 'zod';
 
 type DashboardSection = 'overview' | 'profile' | 'account' | 'theme';
 type AccountSettingsTab = 'email' | 'security' | 'privacy' | 'preferences' | 'notifications';
@@ -125,6 +127,8 @@ export default function DashboardPage() {
   const [newJobError, setNewJobError] = useState('');
   const [newJobSuccess, setNewJobSuccess] = useState('');
   const [newJobSaving, setNewJobSaving] = useState(false);
+  const [accountDeleting, setAccountDeleting] = useState(false);
+  const [accountDeleteError, setAccountDeleteError] = useState<string | null>(null);
 
   const loadDashboardData = async () => {
     setLoading(true);
@@ -240,6 +244,51 @@ export default function DashboardPage() {
       setWorkspaceExportError('We couldn’t export your workspace data. Please try again.');
     } finally {
       setWorkspaceExporting(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if(!window.confirm(
+      "Permanently delete your account, clients, and jobs? This cannot be undone."
+    )) {
+      return;
+    }
+
+    setAccountDeleting(true);
+    setAccountDeleteError(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke<{
+        success: boolean;
+        message: string,
+      }>("delete-account", { body: {} });
+
+      if (error) {
+        let message = error.message;
+
+        if (error instanceof FunctionsHttpError) {
+          const responseBody = await error.context.json().catch(() => null);
+          message = responseBody?.error ?? message;
+        }
+
+        throw new Error(message);
+      }
+      
+      if (!data?.success) {
+        throw new Error(data?.message ?? "The account could not be deleted.");
+      }
+
+      await supabase.auth.signOut({ scope: "local"});
+
+      window.location.assign("/")
+    } catch (error) {
+      setAccountDeleteError(
+        error instanceof Error
+          ? error.message
+          : "The account could not be deleted. Please try again."
+      );
+    } finally {
+      setAccountDeleting(false);
     }
   };
 
@@ -809,7 +858,12 @@ export default function DashboardPage() {
                         <div className="min-w-0 flex-1">
                           <h3 className="delete-account-title font-semibold text-[#bd6845]">Delete your account</h3>
                           <p className="delete-account-description mt-1 text-sm leading-6 text-[#68766c]">For client privacy, deleting your account permanently removes your workspace data—including client and job records—from our servers. Export a copy before requesting account removal; deleted data can’t be recovered.</p>
-                          <button type="button" disabled className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">Delete account</button>
+                          <button type="button" onClick={() => void deleteAccount()} disabled={accountDeleting} className="delete-account-button mt-4 inline-flex h-11 cursor-not-allowed items-center justify-center rounded-xl bg-[#8a948a] px-5 text-sm font-semibold text-white opacity-75">{accountDeleting ? "Deleting Account..." : "Delete Account"}</button>
+                          {accountDeleteError && (
+                            <p role="alert" className="mt-2 text-sm text-red-700">
+                              {accountDeleteError}
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
                           <button type="button" onClick={() => void exportWorkspaceData()} disabled={workspaceExporting} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#d9ded6] bg-white px-4 text-sm font-semibold text-[#41644e] transition hover:border-[#41644e] disabled:cursor-not-allowed disabled:opacity-60">
