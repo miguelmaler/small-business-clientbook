@@ -177,7 +177,14 @@ export default function FAQPage() {
                   <h2 id="video-guide-title" className="mt-2 text-xl font-semibold tracking-tight text-[#20392e]">Your first day with CraftDesk: a quick tour</h2>
                   <p className="mt-2 text-sm leading-6 text-[#68766c]">See how to add clients, manage jobs, and keep billing details organized.</p>
                 </div>
-                <span className="inline-flex h-10 items-center justify-center rounded-xl border border-[#d9ded6] bg-[#fbfaf6] px-4 text-sm font-semibold text-[#68766c]" aria-label="Video link coming soon">Video coming soon</span>
+                <iframe
+                  className="aspect-video w-full rounded-xl border-0 sm:w-[320px]"
+                  src="https://www.youtube.com/embed/UoMqfNC7j3Y"
+                  title="Your first day with CraftDesk: a quick tour"
+                  loading="lazy"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
               </div>
             </section>
 
