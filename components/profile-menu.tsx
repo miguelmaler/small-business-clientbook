@@ -56,16 +56,21 @@ export function ProfileMenu({ theme, onSelectSection }: ProfileMenuProps) {
     setIsLoggingOut(true);
     setLogoutError(null);
 
-    const { error } = await createClient().auth.signOut();
-    if (error) {
-      setLogoutError('Could not log out. Please try again.');
-      setIsLoggingOut(false);
-      return;
-    }
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) {
+        setLogoutError('Could not log out. Please try again.');
+        return;
+      }
 
-    setOpen(false);
-    router.replace('/auth/login');
-    router.refresh();
+      setOpen(false);
+      router.replace('/auth/login');
+      router.refresh();
+    } catch {
+      setLogoutError('Could not log out. Please try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
